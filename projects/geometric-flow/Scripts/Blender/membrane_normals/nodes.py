@@ -23,7 +23,7 @@ ARROWS_MOD = "Normal Arrows"
 NORMAL_MAT = "Normal Arrows"
 COLORED_MAT = "Magnitude Arrows"
 SIGNED_MAT = "Signed Arrows"
-VERSION = 4
+VERSION = 5
 
 NORMAL_ATTR = "ne_normal"
 DIRECTION_ATTR = "ne_direction"
@@ -165,8 +165,29 @@ def ensure_normal_material():
     return mat
 
 
+def reverse_ramp(ramp):
+    """Turn a colour ramp around in place: the color at position p goes to 1 - p (so a ramp edited by hand stays
+    what it was, only the other way)."""
+    stops = sorted(((e.position, tuple(e.color)) for e in ramp.elements), key=lambda stop: stop[0])
+    while len(ramp.elements) > 1:
+        ramp.elements.remove(ramp.elements[-1])
+    turned = [(1.0 - p, c) for p, c in reversed(stops)]        # ascending again
+    first = ramp.elements[0]
+    first.position, first.color = turned[0]
+    for position, color in turned[1:]:
+        ramp.elements.new(position).color = color
+
+
+def invert_colormap(mat):
+    """Reverse the colormap of `mat` (shared by the sets that use it) and remember that it is reversed, so a
+    colormap chosen afterwards comes out reversed too. Returns the new state."""
+    reverse_ramp(mat.node_tree.nodes["Colormap"].color_ramp)
+    mat["na_invert"] = not mat.get("na_invert", False)
+    return mat["na_invert"]
+
+
 def set_colormap(mat, key):
-    """Write the colormap stops into the colour ramp of the magnitude material."""
+    """Write the colormap stops into the colour ramp of the magnitude material (reversed if the material is)."""
     name, stops = COLORMAPS[key]
     ramp = mat.node_tree.nodes["Colormap"].color_ramp
     while len(ramp.elements) > 1:
@@ -177,8 +198,22 @@ def set_colormap(mat, key):
         el = ramp.elements[0] if i == 0 else ramp.elements.new(i / (n - 1))
         el.position = i / (n - 1)
         el.color = (*(_srgb_to_linear(c) for c in rgb), 1.0)
+    if mat.get("na_invert"):
+        reverse_ramp(ramp)
     mat["na_colormap"] = key
     mat.diffuse_color = (*stops[n // 2], 1.0)
+
+
+def _linear_to_srgb(c):
+    c = max(0.0, min(1.0, c))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1.0 / 2.4) - 0.055
+
+
+def colormap_colors(mat, n=256):
+    """The n sRGB colors (r, g, b, 0..1) of the colormap ramp of `mat`, evenly spaced, as the ramp is NOW (so a ramp
+    edited in the Shader editor is what comes out)."""
+    ramp = mat.node_tree.nodes["Colormap"].color_ramp
+    return [tuple(_linear_to_srgb(x) for x in ramp.evaluate(i / (n - 1))[:3]) for i in range(n)]
 
 
 def _colormap_material(name, key):
@@ -303,6 +338,8 @@ def ensure_arrows_group():
     _iface(ng, "Geometry", "NodeSocketGeometry")
     _iface(ng, "Color by Magnitude", "NodeSocketBool", default=False,
            desc="Colour the arrows by their value (|H|, |F|, K, a principal curvature) with the colormap. Off: one colour")
+    _iface(ng, "Paint Surface", "NodeSocketBool", default=False,
+           desc="Paint the membrane surface with the colormap instead of drawing arrows (colored sets only)")
     p = ng.interface.new_panel("Arrow")
     _iface(ng, "Offset", "NodeSocketFloat", default=0.0, subtype='DISTANCE', parent=p,
            desc="Distance of the arrow base from the membrane, along the vertex normal. 0 touches the mesh")
@@ -328,6 +365,10 @@ def ensure_arrows_group():
            desc="Value that gets the last colour of the colormap")
     _iface(ng, "Hide Below", "NodeSocketFloat", default=0.0, mn=0.0, parent=p,
            desc="Colored arrows whose value is below this in absolute value are not drawn (a force that is practically zero)")
+    p = ng.interface.new_panel("Surface")
+    _iface(ng, "Lift", "NodeSocketFloat", default=0.0, subtype='DISTANCE', parent=p,
+           desc="Distance of the painted surface above the membrane, along the vertex normal, so the two do not "
+                "fight over the same pixels. 0 puts it exactly on the membrane")
     p = ng.interface.new_panel("Materials", default_closed=True)
     _iface(ng, "Normal Material", "NodeSocketMaterial", parent=p)
     _iface(ng, "Colored Material", "NodeSocketMaterial", parent=p)
@@ -452,5 +493,23 @@ def ensure_arrows_group():
     setmat = b.node("GeometryNodeSetMaterial", 11, 0)
     b.link(realize.outputs["Geometry"], setmat.inputs["Geometry"])
     b.link(material, setmat.inputs["Material"])
-    b.link(setmat.outputs["Geometry"], go.inputs["Geometry"])
+
+    # --- or the surface itself: the mesh of the set, lifted a little, with the colour value on its points ----
+    lift = b.node("ShaderNodeVectorMath", 3, 8, operation='SCALE')
+    b.link(normal, lift.inputs[0])
+    b.link(gi.outputs["Lift"], _sock(lift.inputs, "Scale"))
+    raise_up = b.node("GeometryNodeSetPosition", 5, 8)
+    b.link(gi.outputs["Geometry"], raise_up.inputs["Geometry"])
+    b.link(lift.outputs["Vector"], raise_up.inputs["Offset"])
+    paint = b.node("GeometryNodeStoreNamedAttribute", 6, 8, data_type='FLOAT', domain='POINT')
+    _sock(paint.inputs, "Name").default_value = VALUE_ATTR
+    b.link(raise_up.outputs["Geometry"], paint.inputs["Geometry"])
+    b.link(result, _sock(paint.inputs, "Value"))
+    painted = b.node("GeometryNodeSetMaterial", 11, 8)
+    b.link(paint.outputs["Geometry"], painted.inputs["Geometry"])
+    b.link(gi.outputs["Colored Material"], painted.inputs["Material"])
+
+    shown = b.switch('GEOMETRY', gi.outputs["Paint Surface"], setmat.outputs["Geometry"],
+                     painted.outputs["Geometry"], 12, 0)
+    b.link(shown, go.inputs["Geometry"])
     return ng

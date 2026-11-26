@@ -98,6 +98,28 @@ def principal_curvatures(h, k):
     return h - root, h + root
 
 
+def vertex_edge_length(V, E):
+    """Mean length of the edges that meet at every vertex (0 for a vertex without edges).  E: (m, 2) vertex indices
+    of the real edges of the mesh (not the diagonals of a triangulated quad)."""
+    n = len(V)
+    length = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
+    total = np.bincount(E.ravel(), weights=np.repeat(length, 2), minlength=n)
+    count = np.bincount(E.ravel(), minlength=n)
+    out = np.zeros(n)
+    live = count > 0
+    out[live] = total[live] / count[live]
+    return out
+
+
+def span_range(values, low=2.0, high=98.0):
+    """(low, high) percentiles of the values: the colour range for a quantity that does not start at zero, so
+    a few extreme vertices do not squeeze everything else into one colour."""
+    if values.size == 0:
+        return 0.0, 1.0
+    lo, hi = (float(x) for x in np.percentile(values, [low, high]))
+    return (lo, hi) if hi > lo else (lo, lo + max(abs(lo) * 1e-6, 1e-12))
+
+
 def default_range(h, percentile=98.0):
     """(0, high) colour range from |H|: the high end ignores a few spiky vertices."""
     m = np.abs(h)
