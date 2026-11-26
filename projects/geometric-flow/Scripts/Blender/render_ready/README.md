@@ -21,6 +21,8 @@ then Preferences > Get Extensions > (v) > Install from Disk > `render_ready-0.1.
      **Mesh to Points** on its vertices and then **Set Material**.
 2. With the mesh (or either copy) selected, the panel has:
    * **Mesh Material**: material of the original mesh.
+   * **Show the Mesh**: switch the original surface off (render and viewport; see below). The wireframe, the points
+     and anything painted by Membrane Normals stay.
    * **Wire and Points Material**: one material for both the wireframe and the points.
      Both pickers have a **New** button to make a material on the spot.
    * **Wire Width**: thickness of the wireframe.
@@ -48,6 +50,24 @@ two copies together with the slicer and press **Add Selected** in the slicer pan
 The copies are parented to the original with no offset, so they move with it. Because the OBJ-sequence add-on would
 also update every object that carries its sequence settings, RenderReady switches those settings off on the two
 copies (the original keeps them), so each frame is read once.
+
+## With a painted surface (Membrane Normals), and cutting open
+
+A surface painted by Membrane Normals is a copy of the membrane lifted a little outward. The original membrane is
+opaque, so from inside a cut (Membrane Slicer) you see the inner face of the original, with its Mesh Material (or the
+default grey), and the paint sits behind it: it only shows from the outside. Untick **Show the Mesh**: the original
+is hidden from the render and the viewport and the painted surface is the surface, seen from both sides.
+
+Hiding is not deleting. The copies share the original's mesh and the OBJ-sequence add-on updates it, so deleting the
+original would stop all of it; hidden, everything keeps following the frames and the cut. The switch is the same one
+as the **Hide the Membrane** button of a painted set in Membrane Normals (both set the original's hide flags), so
+they never disagree. With the original hidden you select a copy to get to this panel; Membrane Normals treats a
+RenderReady copy as its membrane, so its buttons work from there too.
+
+Checked on the vesicle cut open with the slicer, with a Mesh Material, the wireframe, the points and the edge-length
+paint: with the mesh shown the inside of the cut is the grey surface, with **Show the Mesh** off it is painted (the
+render is pixel for pixel the same as hiding the object by hand), and the paint follows the frames of an OBJ sequence
+with the original hidden.
 
 ## Materials
 

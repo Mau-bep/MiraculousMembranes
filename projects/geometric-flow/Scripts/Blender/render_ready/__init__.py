@@ -3,7 +3,7 @@
 bl_info = {
     "name": "RenderReady",
     "author": "Mau",
-    "version": (0, 1, 1),
+    "version": (0, 1, 2),
     "blender": (4, 2, 0),
     "location": "3D Viewport > Sidebar > RenderReady",
     "description": "Two live copies of a mesh, one as a wireframe and one as points, plus a material for the original",

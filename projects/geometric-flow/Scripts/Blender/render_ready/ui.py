@@ -26,6 +26,7 @@ class RR_PT_main(Panel):
         col = layout.column(align=True)
         col.label(text="Mesh Material")
         col.template_ID(settings, "mesh_material", new="material.new")
+        col.prop(settings, "show_mesh", icon='HIDE_OFF' if settings.show_mesh else 'HIDE_ON')
         col = layout.column(align=True)
         col.label(text="Wire and Points Material")
         col.template_ID(settings, "wire_material", new="material.new")
