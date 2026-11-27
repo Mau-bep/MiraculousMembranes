@@ -27,6 +27,9 @@
 #include "geometrycentral/surface/surface_mesh_factories.h"
 
 #include <chrono>
+#include <cmath>
+#include <iomanip>
+#include <vector>
 
 
 #include "polyscope/polyscope.h"
@@ -114,7 +117,7 @@ int Last_step(std::string base_dir){
     
     if ( !dh )
     {
-        std::cout << "The given directory is not found";
+        std::cout << "The given directory is not found\n";
         return -1;
     }
     while ( ( contents = readdir ( dh ) ) != NULL )
@@ -270,234 +273,129 @@ double Interaction_E_from_Output(std::string  filename){
 }
 
 
+// x of the first row of a bead file (Bead_<i>_data.txt: a comment line, then "step x y z Fx Fy Fz"). The beads of the barbell are frozen.
+// Returns NaN when the file cannot be read.
+double Bead_x_from_file(std::string filename){
+
+    std::ifstream Bead_data(filename);
+    if(!Bead_data.is_open()) return std::nan("");
+
+    string line;
+    while (std::getline(Bead_data,line)){
+        if(line.empty() || line[0]=='#') continue;
+        std::vector<std::string> splitted = split(line," ");
+        if(splitted.size()>6) return std::stod(splitted[1]);
+    }
+    return std::nan("");
+}
+
+
 int main(int argc, char** argv) { 
 
+    // Barbell with beads (Create_subjob_barbell_beads.py, Mem_barbell_beads_up.sh): two frozen beads of radius 1 joined by a tube, one run per folder
+    //     ../Results/Barbell_beads/Bending_KB_<KB>_KA_<KA>/<Nsim>/    (KB fixed per series, KA scanned)
+    //     ../Results/Barbell_beads/Tension_KB_<KB>_KA_<KA>/<Nsim>/    (KA fixed per series, KB scanned)
+    // The tube radius is measured on the last mesh of every run, over the middle third between the beads (the slab of Analyze_barbell_beads.py):
+    //     Tube_r   = A / (2 * int H dA), int H dA from the dihedral angles and edge lengths (scalarMeanCurvature)
+    //     Tube_r_2 = A / (2 pi length), only the area
+    // and compared with the radius of a free tube sqrt(KB / (4 KA)). Runs that are not in the Results folder (still on the cluster) are skipped.
+    // Writes <first_dir>/Tube_radius.txt. Usage: Processing_tube [results folder]
 
+    // Results folder: the first argument if given (e.g. ../Results/Barbell_beads/), else the v2 batch
+    std::string first_dir = "../Results/Barbell_beads_v2/";
+    if(argc > 1) first_dir = argv[1];
+    if(first_dir.back() != '/') first_dir += "/";
+    int Nsim = 1;
 
-    //
-    // For the tubes you have 3 vars  
+    // KA and KB as they are written in the folder names (the shell values of Mem_barbell_beads_up.sh)
+    struct Barbell_run { std::string tag, KA, KB; };
+    std::vector<Barbell_run> runs;
 
-    // 1 KA  2 KB   3 PULLINGFORCE
+    std::vector<std::string> Bending_KBs = {"1", "2", "4"};
+    std::vector<std::string> Bending_KAs = {"2", "2.3", "2.7", "3.3", "4", "5", "6.3", "8.3", "11.5", "17", "27", "50"};
+    for(size_t i = 0; i < Bending_KBs.size(); i++){
+        for(size_t j = 0; j < Bending_KAs.size(); j++){
+            runs.push_back({"Bending_KB_" + Bending_KBs[i] + "_KA_" + Bending_KAs[j], Bending_KAs[j], Bending_KBs[i]});
+        }
+    }
 
+    std::vector<std::string> Tension_KAs = {"1", "2", "5"};
+    std::vector<std::string> Tension_KBs = {"0.25", "0.4", "0.6", "0.83", "1.1", "1.4", "1.7", "2.1", "2.5", "3", "3.5", "4"};
+    for(size_t i = 0; i < Tension_KAs.size(); i++){
+        for(size_t j = 0; j < Tension_KBs.size(); j++){
+            runs.push_back({"Tension_KB_" + Tension_KBs[j] + "_KA_" + Tension_KAs[i], Tension_KAs[i], Tension_KBs[j]});
+        }
+    }
 
-
-    // double arr[] = { 1.0, 2.0, 3.0 };
-    double arr[] = { 0.2 };
-    
-    int n = sizeof(arr) / sizeof(arr[0]); 
-  
-    vector<double> radius(arr,arr+n);
-    // radius.push_back(1.0);
-    // radius.push_back(3.0);
-
-    // double arr_2[] = {100.0};
-
-    double arr_2[] = {0.1, 0.025};
-    n=sizeof(arr_2) / sizeof(arr_2[0]);
-    vector<double> KAs(arr_2,arr_2+n);
-    
-    
-    
-    double arr_3[] = {100.0 };
-    // double arr_3[] = {100.0, 110.0};
-    
-    n=sizeof(arr_3) / sizeof(arr_3[0]);
-    
-    vector<double> strengths(arr_3,arr_3+n);
-    
-    KB=1.0;
-    
-    double arr_4[] = { 2.0, 4.0, 6.0, 8.0, 10.0, 12.0 , 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0, 36.0, 38.0, 40.0, 42.0, 44.0, 46.0, 48.0, 50.0};
-    n = sizeof(arr_4) / sizeof(arr_4[0]);
-
-    vector<double> KBs(arr_4,arr_4+n);
-
-    nu=1.0;
-    c0=0.0;
-
-    double trgt_vol = 4*3.1415/3.0;
-    double trgt_area = 4*3.1415;
-
-
-    int Init_cond=6;
-    int Nsim=1;
-
-    auto start = chrono::steady_clock::now();
-    auto end = chrono::steady_clock::now();
-    
-    bool Save_data=false;
-    double time;
-    double dt_sim;
-    double rad;
-    double Interaction_str;
-    int Last_ts;
-    int num_steps;
-    int delta_steps=1000;
-    Vector3 Bead_pos;
     std::cout<< "Current path is " << argv[0]<<"\n";
-    bool check_coverage = true;
-    bool check_forces = false;
 
+    std::string filename = first_dir + "Tube_radius.txt";
+    std::ofstream Tube_data(filename);
+    Tube_data<<"# tag KA KB mesh Tube_r Tube_r_2 Tot_H/(pi*length) R_theory Tube_r/R_theory\n";
 
-    for ( size_t KB_it = 0; KB_it < KBs.size(); KB_it++){
-        KB = KBs[KB_it];
-    
+    for ( size_t run_it = 0; run_it < runs.size(); run_it++){
 
+        std::string basic_name = first_dir + runs[run_it].tag + "/" + std::to_string(Nsim) + "/";
+        double KA = std::stod(runs[run_it].KA);
+        double KB = std::stod(runs[run_it].KB);
 
-    std::stringstream nustream;
-    std::stringstream c0stream;
-    std::stringstream KAstream;
-    std::stringstream KBstream;
-    
-    
-    std::stringstream Curv_adapstream;
-    std::stringstream Min_rel_lengthstream;
-    std::stringstream radiusstream;
-    std::stringstream Interactionstrstream;
+        // The last mesh of the run: Final_state.obj when it finished, else the last saved membrane_<step>.obj
+        // (the step is in the file name whatever the saving interval is)
+        std::string mesh_name = "Final_state";
+        std::string filepath = basic_name + "Final_state.obj";
+        if(!std::ifstream(filepath).good()){
+            int Last_ts = Last_step(basic_name);
+            mesh_name = "membrane_" + std::to_string(Last_ts);
+            filepath = basic_name + mesh_name + ".obj";
+        }
+        if(!std::ifstream(filepath).good()){
+            std::cout<<"No mesh in "<<basic_name<<", skipping "<<runs[run_it].tag<<"\n";
+            continue;
+        }
 
-    std::string basic_name;
-    std::string first_dir;
-    std::string filename;
+        // The beads: the tube is the middle third between them
+        double x_bead_0 = Bead_x_from_file(basic_name + "Bead_0_data.txt");
+        double x_bead_1 = Bead_x_from_file(basic_name + "Bead_1_data.txt");
+        if(std::isnan(x_bead_0) || std::isnan(x_bead_1)){
+            std::cout<<"Cannot read the bead files in "<<basic_name<<", skipping "<<runs[run_it].tag<<"\n";
+            continue;
+        }
+        double centre = 0.5*(x_bead_0 + x_bead_1);
+        double dist = fabs(x_bead_0 - x_bead_1);
+        double leftmost = centre - dist/6.0;
+        double rightmost = centre + dist/6.0;
 
-    nustream << std::fixed << std::setprecision(3) << nu;
-    c0stream << std::fixed << std::setprecision(3) << c0;
-    KBstream << std::fixed << std::setprecision(4) << KB;
-    Curv_adapstream << std::fixed << std::setprecision(2) << Curv_adap;
-    Min_rel_lengthstream << std::fixed << std::setprecision(4) <<Min_rel_length;
+        std::tie(mesh_uptr, geometry_uptr) = readManifoldSurfaceMesh(filepath);
+        mesh = mesh_uptr.get();
+        geometry = geometry_uptr.get();
 
-    first_dir = "../Results/Mem3DG_Bead_barbell_arcsim/";
-    first_dir = "../Results/Barbell_tube_var/";
-    double Tube_r;
-    double Tube_r_2;
-    filename = first_dir + "Tube_radius.txt" ;
-    std::ofstream Coverage_final(filename,std::ios_base::app);
-    if(KB_it == 0) Coverage_final<<"# # # Tube data \n";
-    Coverage_final.close(); 
-    int counter=0;
+        // Now lets measure things
+        double Tot_H = 0.0;
+        double Tot_A = 0.0;
+        for( Vertex v : mesh->vertices()){
 
-    double avg_rmin =0.0;
-    int avg_rmin_counter =0;
-    
-        for(int KA_it = 0 ; KA_it<KAs.size(); KA_it++){
-            KA = KAs[KA_it];
-            KAstream.str(std::string());
-            KAstream.clear();
-            
-            KAstream << std::fixed << std::setprecision(4) << KA;
+            if(geometry->inputVertexPositions[v].x > leftmost && geometry->inputVertexPositions[v].x < rightmost){
+            double H = geometry->scalarMeanCurvature(v);
+            double A = geometry->vertexDualArea(v);
+            Tot_H+=H;
+            Tot_A+=A;
+            }
+        }
 
-            // We now load the directory
-            basic_name=first_dir+"Surface_tension_"+KAstream.str()+"_Bending_"+KBstream.str()+"_Bead_radius_0.2000_str_10.0000_Bead_radius_0.2000_str_10.0000_Nsim_"+std::to_string(Nsim)+"/";
-            // This is the last step to consider
+        double Tube_r = Tot_A/(2*Tot_H);
+        double Tube_r_2 = Tot_A/(2*3.14159265*(rightmost-leftmost));
+        double R_theory = sqrt(KB/(4*KA));
 
-                Last_ts = Last_step(basic_name);
-                
-                num_steps=Last_ts/delta_steps+1;
-                Vector<Vector3> Bead_pos(num_steps);
-                filename = basic_name+ "Bead_0_data.txt";
-                // I now need to read the bead data 
-                std::ifstream Bead_data(filename);
-                if(!Bead_data.is_open()){
-                    cerr<<"Error opening the file!"<< endl;
-                    return 1;
-                }
-                string line;
-                counter=0;
-                while (std::getline(Bead_data,line)){
-                    if(counter>=num_steps) break;
-                    std::vector<std::string> splitted = split(line," ");
-                    // i NEED TO MAKE SURE THERE ARE NUMBERS HERE
-                    if(line[0]=='#') {
-                        std::cout<<"First line\n";
-                        continue;
-                    }
-                    if(splitted.size()>5){
-                    
-                    Bead_pos[counter].x=std::stod(splitted[0]);
-                    Bead_pos[counter].y=std::stod(splitted[1]);
-                    Bead_pos[counter].z=std::stod(splitted[2]);
-                    counter+=1;
-                    }
-                    
-                    // I want the first three
-                }
-                Bead_data.close();
+        std::cout<<runs[run_it].tag<<" ("<<mesh_name<<"): the integrated H of the tube is " << Tot_H <<" the radius should be " << Tube_r <<" inferring from the area this is " << Tube_r_2 <<" the free tube would have " << R_theory << " \n";
 
-                // I have the bead positions and the directories of the objs, Lesgo
+        // Tot_H is the integrated mean curvature: a straight uniform tube has Tot_H = pi * length whatever its radius
+        // (1.000 +- 0.003 on the thin tubes). Further from 1 the slab is not a cylinder and Tube_r is only an average radius.
+        double cylinder_check = Tot_H/(3.14159265*(rightmost-leftmost));
+        std::cout<<"Tot_H / (pi * length) = "<< cylinder_check <<"\n";
+        if(fabs(cylinder_check-1.0)>0.01) std::cout<<"WARNING: the slab is not a uniform cylinder, Tube_r is an average radius\n";
 
-                std::cout<<"Bead data read\n";
-                std::cout<<"Counter is"<< counter <<"\n";
-
-                // Ok  from here i have the bead Pos
-
-                double x_right;
-                double x_left;
-
-
-
-
-
-
-                // filename = basic_name + "Coverage_evol.txt";
-                // std::ofstream Coverage(filename); 
-                double covered_area=0;
-                double relative_coverage=0;
-                double rmin = 12;
-                double x_max_mem = 0.0;
-                bool first=true;
-
-
-                double E_I = Interaction_E_from_Output(basic_name + "Output_data.txt");
-
-                // Do i need the interaction energy? No
-
-
-                for(int step = counter-1 ; step<counter;step++){
-                    
-                // Mesh related data 
-                std::string filepath;
-                filepath = basic_name+"membrane_"+std::to_string(step*delta_steps)+".obj";
-
-                // std::cout<<"Reading mesh\n";
-                std::tie(mesh_uptr, geometry_uptr) = readManifoldSurfaceMesh(filepath);
-                
-                mesh = mesh_uptr.release();
-                geometry = geometry_uptr.release();
-                trgt_len=geometry->meanEdgeLength();
-                V_bar=geometry->totalVolume();
-                ORIG_VPOS = geometry->inputVertexPositions;
-                CoM = geometry->centerOfMass();
-                
-
-
-                // The mesh and the bead position are loaded, time to measure
-                // 
-
-                // Ok so what do i do
-
-                double leftmost = -1.0;
-                double rightmost = Bead_pos[step].x-1.0;
-                rightmost = 1.0;
-                // So those are the measurements
-                // Now lets measure things
-                double Tot_H = 0.0;
-                double Tot_A = 0.0;
-                for( Vertex v : mesh->vertices()){
-
-                    // I need to now that the position of the vertex is correct
-                    if(geometry->inputVertexPositions[v].x > leftmost && geometry->inputVertexPositions[v].x < rightmost){
-                    double H = geometry->scalarMeanCurvature(v);
-                    double A = geometry->vertexDualArea(v);
-                    // double area
-                    Tot_H+=H;
-                    Tot_A+=A;
-                    }
-                }
-
-                std::cout<<"The mean H of the tube is " << Tot_H <<" the radius should be " << Tot_A/(2*Tot_H) <<" inferring from the area this is" << Tot_A/(2*3.14159265*(rightmost-leftmost)) << " \n";
-
-                Tube_r = Tot_A/(2*Tot_H);
-                Tube_r_2 = Tot_A/(2*3.14159265*(rightmost-leftmost));
-
+        Tube_data<< std::setprecision(6) << runs[run_it].tag <<" "<< KA <<" "<< KB <<" "<< mesh_name <<" "<< Tube_r <<" "<< Tube_r_2 <<" "<< cylinder_check <<" "<< R_theory <<" "<< Tube_r/R_theory <<"\n";
+        Tube_data.flush();
 
                 // Vector3 Vert_pos;
                 // Vector3 Bead_current;
@@ -607,34 +505,9 @@ int main(int argc, char** argv) {
                 // // R_dist.close();
                 
 
-                }
-                // Coverage.close();
-                filename = first_dir + "Tube_radius.txt" ;
-                Coverage_final =std::ofstream(filename,std::ios_base::app); 
-    
-                Coverage_final<< rad<<" "<< KB << " "<< E_I<<" "<< Tube_r << " " << Tube_r_2 <<" "<< Interaction_str << " "<< KA <<" \n";
-                Coverage_final.close();
-
-                // R_dist.close()
-            
-        }
-    
-    // std::cout<<"The average rmin overall is "<< avg_rmin/avg_rmin_counter <<"\n";
 
     }
-    // Coverage_final.close();
-    
-
-
-
-
-
-
-    delete mesh;
-    delete geometry;
+    Tube_data.close();
 
     return EXIT_SUCCESS;
 }
-
-
-
