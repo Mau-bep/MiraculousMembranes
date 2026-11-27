@@ -8,8 +8,8 @@ RESULTS_DIR per (KA, KB) to overlay them; label=DIR names the series.
 
 Per run (the waypoints between two positions of the list are left out, --waypoints keeps them): x (the bead), E_total, E_bend, E_tension, E_bead (energy unit of the
 config), Fx (the force on the bead along x, last row of Bead_0_data.txt: negative = the membrane pulls the bead back), x_tip (largest x of the mesh), d_bead (distance of the
-bead centre to the mesh, about its radius when the bead rests on the membrane), the radius of the tube (median distance from the x axis of the vertices between 1 and x_tip - 1,
-only for x_tip > 2.5) and the area of the membrane. capped = the relaxation hit its step cap (not converged): marked in the table and in the figure. The theory of the infinite
+bead centre to the mesh, about its radius when the bead rests on the membrane), the radius of the tube (R_tube: R_proj, the median distance from the x axis of the vertices between 1 and x_tip - 1,
+only for x_tip > 2.5, or with --radius ddg R_ddg, A / (2 int H dA) over the same vertices: a cylinder has H = 1/(2r), Tube_radius_ddg.py; both are columns of the csv) and the area of the membrane. capped = the relaxation hit its step cap (not converged): marked in the table and in the figure. The theory of the infinite
 tube (kappa = KB/2, sigma = KA): force f0 = 2 pi sqrt(KB KA), radius R0 = sqrt(KB/KA)/2, energy slope f0; the figure draws them. The cluster scan of the old method
 (Results/Pulling_and_relaxing_2/Force_data.csv, one bead pulled by a spring to every x: dir KA r x Fx Fy Fz) is drawn as grey crosses for the same KA and radius when the file
 exists (--old_scan other.csv, --old_scan none). Writes <out>.csv and <out>.png (the force, the energy, the radius and the area against x; circles: the way out, squares: the way
@@ -27,22 +27,34 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from Run_tube_material_chain import last_mesh, read_obj  # noqa: E402
+from Tube_radius_ddg import ddg_tube_radius  # noqa: E402
 
 OLD_SCAN_NAME = os.path.join("Results", "Pulling_and_relaxing_2", "Force_data.csv")
 OLD_SCAN = next((c for c in (os.path.join("..", OLD_SCAN_NAME), os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", OLD_SCAN_NAME)) if os.path.exists(c)),
                 os.path.join("..", OLD_SCAN_NAME))
 
 
-def tube_radius(V, x_tip):
+def tube_selection(V, x_tip):
+    """Vertices of the tube proper (between 1 and x_tip - 1) or None when the tube is too short to measure."""
     if x_tip < 2.5:
-        return float("nan")
+        return None
     sel = (V[:, 0] > 1.0) & (V[:, 0] < x_tip - 1.0)
-    if sel.sum() < 5:
-        return float("nan")
-    return float(np.median(np.hypot(V[sel, 1], V[sel, 2])))
+    return sel if sel.sum() >= 5 else None
 
 
-def load(root, waypoints=False):
+def tube_radius(V, x_tip):
+    """Median distance of the tube vertices from the x axis."""
+    sel = tube_selection(V, x_tip)
+    return float("nan") if sel is None else float(np.median(np.hypot(V[sel, 1], V[sel, 2])))
+
+
+def tube_radius_ddg(V, F, x_tip):
+    """Radius A / (2 int H dA) over the same vertices, from the integrated discrete mean curvature (Tube_radius_ddg.py)."""
+    sel = tube_selection(V, x_tip)
+    return float("nan") if sel is None else ddg_tube_radius(V, F, sel)
+
+
+def load(root, waypoints=False, radius="project"):
     path = os.path.join(root, "chain_summary.csv")
     if not os.path.exists(path):
         raise SystemExit("no chain_summary.csv in %s" % root)
@@ -61,9 +73,11 @@ def load(root, waypoints=False):
             continue
         if cfg is None and os.path.exists(os.path.join(run, "Input_file.json")):
             cfg = json.load(open(os.path.join(run, "Input_file.json")))
-        V, _ = read_obj(last_mesh(run))
+        V, F = read_obj(last_mesh(run))
         p = {k: (v if k in ("run", "rundir", "leg", "kind") else (float(v) if v not in (None, "") else float("nan"))) for k, v in r.items()}
-        p["R_tube"] = tube_radius(V, p["x_tip"])
+        p["R_proj"] = tube_radius(V, p["x_tip"])
+        p["R_ddg"] = tube_radius_ddg(V, F, p["x_tip"])
+        p["R_tube"] = p["R_ddg"] if radius == "ddg" else p["R_proj"]
         p["path"] = run
         pts.append(p)
     if not pts or cfg is None:
@@ -98,6 +112,8 @@ def main():
     ap.add_argument("--out", default="tube_material", help="output prefix (<out>.csv, <out>.png)")
     ap.add_argument("--waypoints", action="store_true", help="keep the waypoint runs: by default only the positions of the list are points")
     ap.add_argument("--old_scan", default=OLD_SCAN, help="Force_data.csv of the old method (dir KA r x Fx Fy Fz), 'none' to leave it out")
+    ap.add_argument("--radius", choices=["project", "ddg"], default="project",
+                    help="measure of R_tube: project (default) the median distance of the vertices from the x axis, ddg the radius A / (2 int H dA) from the integrated mean curvature of the same vertices (R_proj and R_ddg are both in the csv)")
     args = ap.parse_args()
 
     data = {}
@@ -106,17 +122,17 @@ def main():
         label, path = (head, tail) if eq and "/" not in head else (os.path.basename(os.path.normpath(item)), item)
         if label in data:
             raise SystemExit("two series are called %r: give them labels, label=folder" % label)
-        pts, KA, KB, radius = load(path, args.waypoints)
+        pts, KA, KB, radius = load(path, args.waypoints, args.radius)
         data[label] = (pts, KA, KB, radius)
         skipped = [r for r in csv.DictReader(open(os.path.join(path, "chain_summary.csv"))) if r.get("kind") in ("waypoint", "mid") and str(r.get("capped")) == "1"]
         if skipped and not args.waypoints:
             print("note: %d waypoint runs of %s hit their step cap (not converged); --waypoints shows them" % (len(skipped), label))
         f0, R0 = 2.0 * math.pi * math.sqrt(KB * KA), 0.5 * math.sqrt(KB / KA)
         print("\n%s  (KA %g, KB %g, bead radius %g; theory of the tube: force %.3f, radius %.3f)" % (label, KA, KB, radius, f0, R0))
-        print("  leg    x      E_total    E_bend  E_tension   E_bead     Fx      x_tip  d_bead  R_tube    Area     steps  seconds  run")
+        print("  leg    x      E_total    E_bend  E_tension   E_bead     Fx      x_tip  d_bead  R_proj   R_ddg    Area     steps  seconds  run")
         for q in pts:
-            print("  %-4s %6.2f %10.3f %9.3f %9.3f %9.3f %9.3f %7.3f %7.3f %7.3f %9.3f %7d %7d%s  %s" % (
-                q["leg"], q["x"], q["E_total"], q["E_bend"], q["E_tension"], q["E_bead"], q["Fx"], q["x_tip"], q["d_bead"], q["R_tube"], q["Area"], q["step"], q["seconds"],
+            print("  %-4s %6.2f %10.3f %9.3f %9.3f %9.3f %9.3f %7.3f %7.3f %7.3f %7.3f %9.3f %7d %7d%s  %s" % (
+                q["leg"], q["x"], q["E_total"], q["E_bend"], q["E_tension"], q["E_bead"], q["Fx"], q["x_tip"], q["d_bead"], q["R_proj"], q["R_ddg"], q["Area"], q["step"], q["seconds"],
                 " CAPPED" if q.get("capped") else "       ", q["run"]))
         # hysteresis: the way back against the way out at the same x
         out = {round(q["x"], 6): q for q in pts if q["leg"] == "in"}
@@ -130,7 +146,7 @@ def main():
             print("  hysteresis (way back - way out): largest |dFx| %.3f at x = %g, largest |dE_total| %.3f at x = %g; the loop area int dFx dx = %.3f" % (
                 abs(dF[i]), common[i], max(map(abs, dE)), common[int(np.argmax(np.abs(dE)))], trap(dF, common)))
     allrows = [(l, q) for l, (pts, *_rest) in data.items() for q in pts]
-    fields = ["series", "link", "kind", "leg", "x", "E_total", "E_bend", "E_tension", "E_bead", "Fx", "Fy", "Fz", "x_tip", "d_bead", "R_tube", "Area", "nV", "step", "seconds", "capped", "run"]
+    fields = ["series", "link", "kind", "leg", "x", "E_total", "E_bend", "E_tension", "E_bead", "Fx", "Fy", "Fz", "x_tip", "d_bead", "R_tube", "R_proj", "R_ddg", "Area", "nV", "step", "seconds", "capped", "run"]
     if args.out.endswith("/") or os.path.isdir(args.out):
         args.out = os.path.join(args.out, "tube_material")
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)

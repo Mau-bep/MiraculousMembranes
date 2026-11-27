@@ -5,7 +5,10 @@ usage:  python3 Analyze_barbell_beads.py [--out PREFIX] [--group KB|KA] RESULTS_
 
 Every folder below a RESULTS_DIR that holds an Input_file.json, an Output_data.txt and a mesh (Final_state.obj, else the last membrane_*.obj) is one run. Per run:
     KA, KB       the Surface_tension and Bending constants of the config; d the distance of the bead centres, a the bead radius
-    R_tube       radius of the tube: mean distance from the axis of the vertices of the middle third between the beads (R_min: the smallest ring radius there)
+    R_tube       radius of the tube: by default the mean distance from the axis of the vertices of the middle third between the beads (R_min: the smallest ring radius there);
+                 --radius ddg: R_ddg instead
+    R_proj, R_ddg  the two measures of that radius. R_proj is the distance from the axis above. R_ddg is the DDG one (Tube_radius_ddg.py): for a cylinder int H dA = A / (2 r),
+                 so r = A / (2 int H dA) over the same vertices, with the discrete mean curvature of the simulation (cotangent formula); it does not need the vertices to lie on the axis
     R_theory     sqrt(KB / (4 KA)), the radius of a free tube (minimum of 2 pi R L (KA + KB/(4 R^2)))
     spread       relative spread of the radius over the middle third (std / mean): the tube is uniform when it is small (a few percent)
     L_tube       length of the tube, the x range where the radius stays below 1.5 R_tube between the beads
@@ -21,8 +24,13 @@ import json
 import math
 import os
 import re
+import sys
 
 import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from Tube_radius_ddg import ddg_tube_radius  # noqa: E402
 
 
 def read_obj(path):
@@ -56,7 +64,7 @@ def last_mesh(run):
     return max(meshes, key=lambda p: int(re.findall(r"membrane_(\d+)", p)[0]))
 
 
-def analyze_run(run):
+def analyze_run(run, radius="project"):
     cfg = json.load(open(os.path.join(run, "Input_file.json")))
     mesh = last_mesh(run)
     if mesh is None:
@@ -70,13 +78,15 @@ def analyze_run(run):
     V, F = read_obj(mesh)
     rho = np.hypot(V[:, 1], V[:, 2])
     middle = np.abs(V[:, 0] - 0.5 * (xs[0] + xs[-1])) < d / 6.0
-    R_tube = float(rho[middle].mean())
+    R_proj = float(rho[middle].mean())
+    R_ddg = ddg_tube_radius(V, F, middle)
+    R_tube = R_ddg if radius == "ddg" else R_proj
     # smallest ring radius: bin the middle third in x
     bins = np.linspace(-d / 6.0, d / 6.0, 13)
     xm = V[:, 0] - 0.5 * (xs[0] + xs[-1])
     ring = [rho[(xm >= lo) & (xm < hi)].mean() for lo, hi in zip(bins[:-1], bins[1:]) if ((xm >= lo) & (xm < hi)).any()]
     between = (V[:, 0] > xs[0]) & (V[:, 0] < xs[-1])
-    narrow = between & (rho < 1.5 * R_tube)
+    narrow = between & (rho < 1.5 * R_proj)
     L_tube = float(V[narrow, 0].max() - V[narrow, 0].min()) if narrow.any() else float("nan")
     with open(os.path.join(run, "Output_data.txt")) as f:
         header = f.readline().split()
@@ -86,8 +96,8 @@ def analyze_run(run):
         col.setdefault(name, i)
     last = rows[-1]
     steps = last[col["step"]]
-    return {"run": run, "KA": KA, "KB": KB, "d": d, "a": a, "R_tube": R_tube, "R_min": float(min(ring)), "R_theory": math.sqrt(KB / (4.0 * KA)),
-            "spread": float(rho[middle].std() / R_tube), "L_tube": L_tube, "Area": last[col["Area"]],
+    return {"run": run, "KA": KA, "KB": KB, "d": d, "a": a, "R_tube": R_tube, "R_proj": R_proj, "R_ddg": R_ddg, "R_min": float(min(ring)), "R_theory": math.sqrt(KB / (4.0 * KA)),
+            "spread": float(rho[middle].std() / R_proj), "L_tube": L_tube, "Area": last[col["Area"]],
             "E_bend": last[col.get("Bending", col.get("Bending_tan"))], "E_tension": last[col["Surface_tension"]], "E_total": last[col["Total_E"]],
             "steps": steps, "converged": steps < cfg["timesteps"] - 1}
 
@@ -96,6 +106,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("roots", nargs="+", help="results folders (a batch folder with run folders below it)")
     p.add_argument("--out", default="barbell_beads", help="prefix of the output files (default barbell_beads: .csv and .png in the current folder)")
+    p.add_argument("--radius", choices=["project", "ddg"], default="project",
+                   help="measure of R_tube: project (default) the mean distance of the vertices from the axis, ddg the radius A / (2 int H dA) from the integrated mean curvature; both are in the csv")
     p.add_argument("--group", choices=["KB", "KA"], default="KB", help="series of the plot: one per KB (scan of KA, default) or one per KA (scan of KB)")
     args = p.parse_args()
     other = "KA" if args.group == "KB" else "KB"
@@ -103,7 +115,7 @@ def main():
     rows = []
     for root in args.roots:
         for run in find_runs(root):
-            r = analyze_run(run)
+            r = analyze_run(run, args.radius)
             if r:
                 rows.append(r)
     if not rows:
@@ -114,10 +126,16 @@ def main():
         w = csv.DictWriter(f, fieldnames=keys)
         w.writeheader()
         w.writerows(rows)
-    print("%-10s %-10s %9s %9s %7s %8s %9s %9s  %s" % ("KA", "KB", "R_tube", "R_theory", "ratio", "spread", "L_tube", "E_total", "run"))
+    print("%-10s %-10s %9s %9s %9s %9s %9s %9s %8s %9s  %s" % ("KA", "KB", "R_proj", "R_ddg", "R_theory", "ddg/proj", "proj/th", "ddg/th", "spread", "L_tube", "run"))
     for r in rows:
-        print("%-10g %-10g %9.4f %9.4f %7.3f %8.3f %9.2f %9.3f  %s%s" % (r["KA"], r["KB"], r["R_tube"], r["R_theory"], r["R_tube"] / r["R_theory"], r["spread"],
-                                                                          r["L_tube"], r["E_total"], r["run"], "" if r["converged"] else "  (hit the step limit)"))
+        print("%-10g %-10g %9.5f %9.5f %9.5f %9.4f %9.4f %9.4f %8.4f %9.2f  %s%s" % (
+            r["KA"], r["KB"], r["R_proj"], r["R_ddg"], r["R_theory"], r["R_ddg"] / r["R_proj"], r["R_proj"] / r["R_theory"], r["R_ddg"] / r["R_theory"], r["spread"],
+            r["L_tube"], r["run"], "" if r["converged"] else "  (hit the step limit)"))
+    for name, num, den in (("ddg/proj", "R_ddg", "R_proj"), ("proj/theory", "R_proj", "R_theory"), ("ddg/theory", "R_ddg", "R_theory")):
+        q = np.array([r[num] / r[den] for r in rows])
+        q = q[np.isfinite(q)]
+        if len(q):
+            print("%-12s mean %.4f  std %.4f  min %.4f  max %.4f  (%d runs)" % (name, q.mean(), q.std(), q.min(), q.max(), len(q)))
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -133,7 +151,7 @@ def main():
     lim = [0.0, 1.05 * max(max(r["R_theory"], r["R_tube"]) for r in rows)]
     ax[0].plot(lim, lim, "k--", lw=1, label=r"$\sqrt{K_B/4K_A}$")
     ax[0].set_xlabel("R_theory = sqrt(KB / 4 KA)")
-    ax[0].set_ylabel("R_tube (measured)")
+    ax[0].set_ylabel("R_tube (measured, %s)" % args.radius)
     ax[0].legend()
     ax[1].axhline(1.0, color="k", lw=1, ls="--")
     ax[1].set_xscale("log")
