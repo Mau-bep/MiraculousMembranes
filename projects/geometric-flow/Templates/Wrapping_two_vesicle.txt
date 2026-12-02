@@ -26,7 +26,7 @@
    which these meshes do not reach): on the stored planar chains the two energies of the same shape differ by 0.09 kappa (98 percent) and 0.08 kappa (90 percent),
    constant in s to 0.01 kappa, so the switch is not expected to change u(s)
    outside: 1 (default) the beads are outside the vesicle, -1 inside (needs the build with "outside": -1: Adhesion, and the Coverage energy, which then counts the faces
-   that face away from the bead)
+   that face away from the bead); a bead can carry its own "outside" (b.outside, generator --mixed: bead 0 outside, bead 1 inside), which wins over the common one
    bead_normal: true (generator: --bead_normal, planar only) the beads are frozen (state froze) through gradient descent and BFGS, so the distance between them is exactly the one
    of the chain, and are released along the normal of the disk (Constraint "Normal", axis [1, 0, 0], "release_in_normal") inside BFGS-Normal: the depth is found by the energy and
    nothing else about the beads changes
@@ -133,7 +133,7 @@
             "gradient_order": "Bead",
             "radius": {{ radius | default(1.0) }},
             "state": "{{ bead_state | default('froze') }}",
-            "outside": {{ outside | default(1) }},
+            "outside": {{ b.outside | default(outside | default(1)) }},
             "Velocity": [0.0, 0.0, 0.0],
             "Pos": [{{ b.pos[0] }}, {{ b.pos[1] }}, {{ b.pos[2] }}],
 {% if wrap_mode | default('adhesion') == 'coverage' %}

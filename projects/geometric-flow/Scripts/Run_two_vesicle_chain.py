@@ -164,8 +164,9 @@ def main(chain_path):
         log.flush()
 
     cold = json.load(open(spec["config"]))
-    # beads inside the vesicle ("inside": true in the chain file, "outside": -1 in the config): the patch axis points away from the volume centre
-    side = -1.0 if spec.get("inside") else 1.0
+    # beads inside the vesicle ("inside": true in the chain file, "outside": -1 in the config): the patch axis points away from the volume centre;
+    # "sides": [1, -1] gives the side of each bead (the mixed chain: bead 0 outside, bead 1 inside)
+    sides = [float(x) for x in spec["sides"]] if spec.get("sides") else [-1.0 if spec.get("inside") else 1.0] * 2
     # a flat disk with a clamped edge ("planar": true): no volume centre, the beads are translated along the line joining them; they sink freely in
     # the cold start (state "default") and are frozen at that height from the first link on
     planar = bool(spec.get("planar"))
@@ -219,9 +220,9 @@ def main(chain_path):
             # the vesicle has moved up to the beads: the patch axes point to its centre now
             Vp, Fp = read_obj(last_mesh(pre_run))
             vcp, _ = volume_centre(Vp, Fp)
-            for b in cfg["Beads"]:
+            for i, b in enumerate(cfg["Beads"]):
                 if "patch_axis" in b:
-                    ax = side * (vcp - np.array(b["Pos"]))
+                    ax = sides[i] * (vcp - np.array(b["Pos"]))
                     b["patch_axis"] = [float(x) for x in ax / np.linalg.norm(ax)]
         os.makedirs(cold_dir, exist_ok=True)
         cfg_path = os.path.join(batch, "link00_cold.json")
@@ -297,7 +298,7 @@ def main(chain_path):
             if planar:
                 pass  # the patch axes stay pointing down
             elif "patch_axis" in b:
-                ax = side * (vc - pos[i])
+                ax = sides[i] * (vc - pos[i])
                 b["patch_axis"] = [float(x) for x in ax / np.linalg.norm(ax)]
         cfg_path = os.path.join(batch, tag + ".json")
         json.dump(cfg, open(cfg_path, "w"), indent=4)

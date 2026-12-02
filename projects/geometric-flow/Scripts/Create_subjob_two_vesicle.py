@@ -36,6 +36,10 @@ parser.add_argument("--inside", action="store_true",
                     help="the beads are INSIDE the vesicle, adhered to its inner surface and wrapped by outward bulges (the snapshots of the paper's Fig. 4b,c look like that), "
                          "not outside with the membrane invaginating around them (the experiment, the default). Needs the build with the bead key \"outside\": -1 "
                          "(Adhesion; for --wrap coverage the Coverage energy counts the faces that face away from the bead, any build that loads the config has it)")
+parser.add_argument("--mixed", action="store_true",
+                    help="one bead of each side of the closed vesicle: bead 0 OUTSIDE (the membrane invaginates around it) and bead 1 INSIDE (an outward bulge wraps it), the membrane runs "
+                         "between them. Only with --wrap coverage (the Coverage energy counts the faces by the side of each bead, \"outside\": 1 and -1 in the same config); the chord "
+                         "distance is the straight distance between the bead centres as always, and the beads cannot get closer than the membrane between them allows")
 parser.add_argument("--s_list", type=str, default=None,
                     help="separation s between the beads (--distance: chord or arc, R_v phi), in D_p, of the links after the cold start, in the order they are run "
                          "(default: the far reference at 5.8, then in to 1.45: 5.8,5.0,4.3,3.8,3.4,3.0,2.7,2.4,2.2,2.05,1.9,1.78,1.66,1.55,1.45; "
@@ -135,6 +139,11 @@ if args.bead_normal and not args.no_binary_check:
             raise SystemExit("{} does not know \"release_in_normal\" (it would refuse the config): build main_cluster from the commit that adds it first".format(BINARY))
     except IOError:
         print("Warning: {} not found, the release_in_normal option of the build was not checked".format(BINARY))
+if args.mixed:
+    if args.inside or args.planar:
+        raise SystemExit("--mixed (bead 0 outside, bead 1 inside) does not combine with --inside (both inside) or --planar")
+    if args.wrap != "coverage":
+        raise SystemExit("--mixed is made for --wrap coverage (the patch axes and the adhesion shell of beads on two sides were not set up)")
 if args.planar:
     if args.inside:
         raise SystemExit("--planar and --inside do not combine")
@@ -180,8 +189,16 @@ def create_json():
     # sink into the vesicle, their centres end up 1.1 a inside its surface (measured: 5.3 for Rv = 6.25), at a distance Rc from the centre.
     # Inside: the beads start tangent from the inside, 1 a below the surface; the wall wraps them with an outward bulge, the axis points
     # from the centre of the vesicle to the bead (to the membrane); the bead ends up beyond the surface of the main sphere
+    # Mixed: bead 0 (x = +d/2) outside, bead 1 (x = -d/2) inside, both tangent to the same sphere, so the centre of the vesicle is displaced to (xc, yc) with
+    # |p_0 - c| = R_v + a and |p_1 - c| = R_v - a: xc = -2 R_v a / d, yc = -sqrt((R_v + a)^2 - (d/2 - xc)^2)
+    xc = 0.0
     if args.planar:
         pass
+    elif args.mixed:
+        xc = -2.0 * Rv * a / d_cold
+        if (d_cold / 2.0 - xc) >= Rv + a:
+            raise SystemExit("--mixed: --d_cold %g is too large for two beads tangent to a vesicle of radius %g (bead radius %g)" % (d_cold, Rv, a))
+        yc = -math.sqrt((Rv + a) ** 2 - (d_cold / 2.0 - xc) ** 2)
     elif args.inside:
         yc = -math.sqrt((Rv - a) ** 2 - (d_cold / 2.0) ** 2)
         Rc = Rv + 0.5 * a
@@ -201,10 +218,14 @@ def create_json():
                       size_max=1.0)  # the beads are free in the cold start of a planar run (they sink to their height)
     else:
         for x in (d_cold / 2.0, -d_cold / 2.0):
+            if args.mixed:
+                # no patch (the Coverage energy only): bead 0 outside, bead 1 inside
+                beads.append({"pos": [x, 0.0, 0.0], "outside": 1 if x > 0 else -1})
+                continue
             axis = (x, -y_wrapped, 0.0) if args.inside else (-x, y_wrapped, 0.0)
             n = math.hypot(axis[0], axis[1])
             beads.append({"pos": [x, 0.0, 0.0], "axis": [axis[0] / n, axis[1] / n, 0.0]})
-        params = dict(first_dir=Batch_dir, dist=d_cold, beads=beads, displacement=[0.0, yc, 0.003 * args.replica], Vbar=V_bar, Rv=Rv, rescale=Rv,
+        params = dict(first_dir=Batch_dir, dist=d_cold, beads=beads, displacement=[xc, yc, 0.003 * args.replica], Vbar=V_bar, Rv=Rv, rescale=Rv,
                       radius=a, KB=args.KB, KV=args.KV, wrap_mode=args.wrap, area_mode=args.area, outside=-1 if args.inside else 1,
                       bead_state="default" if free_cold else "froze")
     params["bending"] = args.bending
@@ -240,6 +261,8 @@ def create_json():
             raise SystemExit("--distance chord: the beads would overlap at s = %g D_p < 1" % min(chain["s_list"]))
     if args.inside:
         chain["inside"] = True  # the runner points each patch axis away from the volume centre
+    if args.mixed:
+        chain["sides"] = [1, -1]  # bead 0 outside, bead 1 inside (as "outside" of the beads of the config)
     if args.planar:
         chain["planar"] = True  # the runner translates the beads along their line, the first link freezes them at the height they sank to
     if args.wrap == "patch" and args.prewrap == "coverage" and not args.inside and not args.planar:
