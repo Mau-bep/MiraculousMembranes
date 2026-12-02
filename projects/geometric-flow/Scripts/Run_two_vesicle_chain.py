@@ -17,6 +17,9 @@ usage:  python3 Run_two_vesicle_chain.py CHAIN.json          (CHAIN.json is writ
    energy (re-meshing and re-relaxing a converged state changes E_bend by 0.01-0.04 kappa).
    A step larger than "max_step" (default 0.5 D_p) is split into waypoints (the cold start of a floppy vesicle ends 5 D_p apart where its beads sit deep in
    their pockets, and a jump to 3 D_p unwrapped both beads).
+   "move": "line" in CHAIN.json (the mixed chain, bead 0 outside and bead 1 inside) moves the beads along the straight line joining them instead, each by half of the change of d,
+   about their midpoint: with one bead on each side of the membrane the beads sit at very different distances from the volume centre (a pocket 1.7 deep against a bulge 1.6 high)
+   and the rotation of the same-side chains could not bring them closer than |R_0 - R_1|; the shape of the vesicle is not a sphere with two beads on it any more.
 3. "return": the list is run backwards too (a hysteresis check: the two branches must agree within the noise).
 
 Everything goes to batch_dir: link00_cold/, link01_s2.50/, ... (each is a normal run folder: Input_file.json, Output_data.txt, Final_state.obj,
@@ -172,6 +175,9 @@ def main(chain_path):
     planar = bool(spec.get("planar"))
     dist_mode = "chord" if (planar or spec.get("distance", "arc") == "chord") else "arc"  # the disk has no volume centre: its s is always the straight distance
     chord = dist_mode == "chord"
+    line = spec.get("move") == "line"  # the beads translate along the line joining them (needs the chord distance)
+    if line and not chord:
+        raise SystemExit('"move": "line" needs "distance": "chord"')
     a = cold["Beads"][0]["radius"]
     Rv = cold["Rv"]
     n_beads = len(cold["Beads"])
@@ -262,6 +268,14 @@ def main(chain_path):
             phi_old = phi_new = float("nan")
             pos = [mid - 0.5 * d_new * n01, mid + 0.5 * d_new * n01]
             pos[0][0] = pos[1][0] = mid[0]
+        elif line:
+            # the beads move along the straight line joining them, symmetrically about their midpoint (the orientation of the pair in space stays)
+            n01 = p[1] - p[0]
+            n01 /= np.linalg.norm(n01)
+            mid = 0.5 * (p[0] + p[1])
+            d_new = s * 2.0 * a
+            phi_old = phi_new = float("nan")
+            pos = [mid - 0.5 * d_new * n01, mid + 0.5 * d_new * n01]
         else:
             V, F = read_obj(last_mesh(prev_run))
             vc, vol = volume_centre(V, F)
@@ -302,8 +316,9 @@ def main(chain_path):
                 b["patch_axis"] = [float(x) for x in ax / np.linalg.norm(ax)]
         cfg_path = os.path.join(batch, tag + ".json")
         json.dump(cfg, open(cfg_path, "w"), indent=4)
-        say("link %02d: s = %.3f D_p (%s; phi %.4f -> %.4f rad, bead distance %.3f)" % (k, s, dist_mode, phi_old, phi_new, cfg["theta"]) if not planar else
-            "link %02d: s = %.3f D_p (bead distance %.3f, height %.3f)" % (k, s, cfg["theta"], pos[0][0]))
+        say("link %02d: s = %.3f D_p (%s; phi %.4f -> %.4f rad, bead distance %.3f)" % (k, s, dist_mode, phi_old, phi_new, cfg["theta"]) if not (planar or line) else
+            "link %02d: s = %.3f D_p (bead distance %.3f, height %.3f)" % (k, s, cfg["theta"], pos[0][0]) if planar else
+            "link %02d: s = %.3f D_p (the beads move along their line, bead distance %.3f)" % (k, s, cfg["theta"]))
         t0 = time.time()
         rc = run_main_cluster(binary, cfg_path, os.path.join(batch, tag + ".log"), nice)
         run = find_run_folder(fdir)

@@ -263,6 +263,7 @@ def create_json():
         chain["inside"] = True  # the runner points each patch axis away from the volume centre
     if args.mixed:
         chain["sides"] = [1, -1]  # bead 0 outside, bead 1 inside (as "outside" of the beads of the config)
+        chain["move"] = "line"  # the beads translate along the line joining them: they sit at very different distances from the volume centre (a pocket against a bulge), no rotation about it
     if args.planar:
         chain["planar"] = True  # the runner translates the beads along their line, the first link freezes them at the height they sank to
     if args.wrap == "patch" and args.prewrap == "coverage" and not args.inside and not args.planar:
