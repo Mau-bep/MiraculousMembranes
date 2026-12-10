@@ -27,25 +27,25 @@ void ShapeNLP::update_positions(
 
     // Now the idea is to update inputvertexpositions
     Vector3 Pos;
-    for (Index i = 0; i < Index(M3DG->mesh->nVertices()); i++)
+    for (Index i = 0; i < Index(solver->mesh->nVertices()); i++)
     {
-        // Pos = M3DG->geometry->inputVertexPositions[i];
+        // Pos = solver->geometry->inputVertexPositions[i];
         Pos.x = x[3 * i];
         Pos.y = x[3 * i + 1];
         Pos.z = x[3 * i + 2];
-        M3DG->geometry->inputVertexPositions[i] = Pos;
+        solver->geometry->inputVertexPositions[i] = Pos;
     }
-    // M3DG->geometry->refreshQuantities();
+    // solver->geometry->refreshQuantities();
 
-    size_t N_vert = M3DG->mesh->nVertices();
+    size_t N_vert = solver->mesh->nVertices();
 
-    // for (Index i = 0; i < Index(M3DG->Beads.size()); i++)
+    // for (Index i = 0; i < Index(solver->Beads.size()); i++)
     // {
     //     Pos.x = x[3 * (N_vert + i)];
     //     Pos.y = x[3 * (N_vert + i) + 1];
     //     Pos.z = x[3 * (N_vert + i) + 2];
-    //     // M3DG->Beads[i]->Pos = Pos;
-    //     M3DG->Beads[i]->Reset_bead(Pos);
+    //     // solver->Beads[i]->Pos = Pos;
+    //     solver->Beads[i]->Reset_bead(Pos);
     // }
 
     return;
@@ -58,8 +58,8 @@ bool ShapeNLP::get_nlp_info(
     IndexStyleEnum &index_style)
 {
     // std::cout<<"Getting NLP info \n";
-    double N_vert = M3DG->mesh->nVertices();
-    double N_beads = M3DG->Beads.size();
+    double N_vert = solver->mesh->nVertices();
+    double N_beads = solver->Beads.size();
     // std::cout<<"The number of beads is "<< N_beads << "\n";
     // The number of variables is 3 times the number of vertices + the beads
     // n = 3 * (N_vert) + N_beads);
@@ -67,13 +67,13 @@ bool ShapeNLP::get_nlp_info(
     std::cout << "The number of vertices is" << N_vert << "\n";
     std::cout << "The number of beads is " << N_beads << "\n";
 
-    m = M3DG->Sim_handler->Constraints.size();
+    m = solver->Sim_handler->Constraints.size();
 
     // 2 constraints, so Jacobian has nonzero entries. For volume and area constraints, each depends on all vertices
     nnz_jac_g = m * (3 * N_vert); // I need to calculate this
 
-    // Eigen::SparseMatrix<double> Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E() + M3DG->Sim_handler->Calculate_Hessian_Constraints();
-    Eigen::SparseMatrix<double> Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E_Verts() + M3DG->Sim_handler->Calculate_Hessian_Constraints_Verts();
+    // Eigen::SparseMatrix<double> Hessian_temp = solver->Sim_handler->Calculate_Hessian_E() + solver->Sim_handler->Calculate_Hessian_Constraints();
+    Eigen::SparseMatrix<double> Hessian_temp = solver->Sim_handler->Calculate_Hessian_E_Verts() + solver->Sim_handler->Calculate_Hessian_Constraints_Verts();
     nnz_h_lag = (Hessian_temp.nonZeros() + n) / 2; // Conectivity + Diagonal terms for regularization
                                                    // nnz_h_lag = 144;
                                                    // std::cout<<"The number of nonzeros in the hessian are are " << nnz_h_lag<<"\n";
@@ -96,9 +96,9 @@ bool ShapeNLP::get_bounds_info(
     // here, the n and m we gave IPOPT in get_nlp_info are passed back to us.
     // If desired, we could assert to make sure they are what we think they are.
     //    std::cout<<"\t\tGetting bounds info\n";
-    // assert(n == 3 * (M3DG->mesh->nVertices() + M3DG->Beads.size()));
-    assert(n == 3 * (M3DG->mesh->nVertices()));
-    assert(m == M3DG->Sim_handler->Constraints.size());
+    // assert(n == 3 * (solver->mesh->nVertices() + solver->Beads.size()));
+    assert(n == 3 * (solver->mesh->nVertices()));
+    assert(m == solver->Sim_handler->Constraints.size());
 
     // Set bounds for vertex positions (In theory no bounds, but we set large bounds to help numerical stability)
     for (Index i = 0; i < n; i++)
@@ -107,13 +107,13 @@ bool ShapeNLP::get_bounds_info(
         x_u[i] = 1.0e19;
     }
     // Set bounds for the constraints (equality constraints for volume and area)
-    g_l[0] = M3DG->Sim_handler->Trgt_vol;
-    g_u[0] = M3DG->Sim_handler->Trgt_vol;
+    g_l[0] = solver->Sim_handler->Trgt_vol;
+    g_u[0] = solver->Sim_handler->Trgt_vol;
 
     if (m == 2)
     {
-        g_l[1] = M3DG->Sim_handler->Trgt_area;
-        g_u[1] = M3DG->Sim_handler->Trgt_area;
+        g_l[1] = solver->Sim_handler->Trgt_area;
+        g_u[1] = solver->Sim_handler->Trgt_area;
     }
 
     // std::cout<<"Bounds info obtained \n";
@@ -141,14 +141,14 @@ bool ShapeNLP::get_starting_point(
 
     // we initialize x with the current vertex positions and bead positions
     Index idx = 0;
-    for (int v = 0; v < M3DG->mesh->nVertices(); v++)
+    for (int v = 0; v < solver->mesh->nVertices(); v++)
     {
-        Vector3 pos = M3DG->geometry->inputVertexPositions[v];
+        Vector3 pos = solver->geometry->inputVertexPositions[v];
         x[idx++] = pos[0];
         x[idx++] = pos[1];
         x[idx++] = pos[2];
     }
-    // for (auto bead : M3DG->Beads)
+    // for (auto bead : solver->Beads)
     // {
     //     x[idx++] = bead->Pos[0];
     //     x[idx++] = bead->Pos[1];
@@ -171,7 +171,7 @@ bool ShapeNLP::eval_f(
     update_positions(x);
 
     double E = 0;
-    M3DG->Sim_handler->Calculate_energies(&E);
+    solver->Sim_handler->Calculate_energies(&E);
     // std::cout<<"Current energy is "<< E << "\n";
     obj_value = E;
 
@@ -187,12 +187,12 @@ bool ShapeNLP::eval_grad_f(
 {
     // if (new_x)
     update_positions(x);
-    M3DG->Sim_handler->Calculate_gradient();
+    solver->Sim_handler->Calculate_gradient();
 
-    VertexData<Vector3> Current_grad = M3DG->Sim_handler->Current_grad;
+    VertexData<Vector3> Current_grad = solver->Sim_handler->Current_grad;
 
     Index idx = 0;
-    for (int v = 0; v < M3DG->mesh->nVertices(); v++)
+    for (int v = 0; v < solver->mesh->nVertices(); v++)
     {
 
         Vector3 grad = -1 * Current_grad[v];
@@ -202,9 +202,9 @@ bool ShapeNLP::eval_grad_f(
     }
     // Now the beads
     // Vector3 beadGrad;
-    // for (size_t b = 0; b < M3DG->Beads.size(); b++)
+    // for (size_t b = 0; b < solver->Beads.size(); b++)
     // {
-    //     beadGrad = -1 * M3DG->Beads[b]->Total_force;
+    //     beadGrad = -1 * solver->Beads[b]->Total_force;
     //     grad_f[idx++] = beadGrad[0];
     //     grad_f[idx++] = beadGrad[1];
     //     grad_f[idx++] = beadGrad[2];
@@ -225,12 +225,12 @@ bool ShapeNLP::eval_g(
     update_positions(x);
 
     // Volume constraint
-    g[0] = M3DG->geometry->totalVolume();
+    g[0] = solver->geometry->totalVolume();
 
     // Area constraint
     if (m == 2)
     {
-        g[1] = M3DG->geometry->totalArea();
+        g[1] = solver->geometry->totalArea();
     }
 
     return true;
@@ -260,7 +260,7 @@ bool ShapeNLP::eval_jac_g(
 
         for (Index constr = 0; constr < m; constr++)
         {
-            for (int v = 0; v < M3DG->mesh->nVertices(); v++)
+            for (int v = 0; v < solver->mesh->nVertices(); v++)
             {
                 // Each vertex contributes to each constraint
                 for (int dim = 0; dim < 3; dim++)
@@ -277,11 +277,11 @@ bool ShapeNLP::eval_jac_g(
         if (new_x)
             update_positions(x);
 
-        VertexData<Vector3> volGrad = M3DG->Sim_handler->F_Volume(std::vector<double>{1.0});
+        VertexData<Vector3> volGrad = solver->Sim_handler->F_Volume(std::vector<double>{1.0});
 
         Index idx = 0;
         // values[idx] = 1.0;
-        for (size_t v = 0; v < M3DG->mesh->nVertices(); v++)
+        for (size_t v = 0; v < solver->mesh->nVertices(); v++)
         {
             Vector3 vVolGrad = -1 * volGrad[v];
             // Vector3 vVolGrad({0.0,0.0,0.0});
@@ -293,9 +293,9 @@ bool ShapeNLP::eval_jac_g(
         }
         if (m == 2)
         {
-            VertexData<Vector3> areaGrad = M3DG->Sim_handler->F_SurfaceTension(std::vector<double>{1.0});
+            VertexData<Vector3> areaGrad = solver->Sim_handler->F_SurfaceTension(std::vector<double>{1.0});
 
-            for (size_t v = 0; v < M3DG->mesh->nVertices(); v++)
+            for (size_t v = 0; v < solver->mesh->nVertices(); v++)
             {
                 Vector3 vAreaGrad = -1 * areaGrad[v];
                 values[idx++] = Number(vAreaGrad[0]);
@@ -334,23 +334,23 @@ bool ShapeNLP::eval_h(
         // Ok so
         // std::cout<<"Irow is " << iRow<<" \n";
 
-        // Eigen::SparseMatrix<double> Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E();
+        // Eigen::SparseMatrix<double> Hessian_temp = solver->Sim_handler->Calculate_Hessian_E();
         Eigen::SparseMatrix<double> Hessian_temp;
 
         // if (m == 1)
-        //     Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E() + M3DG->Sim_handler->H_Volume(std::vector<double>{1.0}); // + M3DG->Sim_handler->Beads[0]->Bead_I->Hessian();
+        //     Hessian_temp = solver->Sim_handler->Calculate_Hessian_E() + solver->Sim_handler->H_Volume(std::vector<double>{1.0}); // + solver->Sim_handler->Beads[0]->Bead_I->Hessian();
         // if (m == 2)
-        //     Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E() + M3DG->Sim_handler->H_Volume(std::vector<double>{1.0}) + M3DG->Sim_handler->H_SurfaceTension({1.0});
+        //     Hessian_temp = solver->Sim_handler->Calculate_Hessian_E() + solver->Sim_handler->H_Volume(std::vector<double>{1.0}) + solver->Sim_handler->H_SurfaceTension({1.0});
 
         if (m == 1)
-            Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E_Verts() + M3DG->Sim_handler->H_Volume_Verts(std::vector<double>{1.0}); // + M3DG->Sim_handler->Beads[0]->Bead_I->Hessian();
+            Hessian_temp = solver->Sim_handler->Calculate_Hessian_E_Verts() + solver->Sim_handler->H_Volume_Verts(std::vector<double>{1.0}); // + solver->Sim_handler->Beads[0]->Bead_I->Hessian();
         if (m == 2)
-            Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E_Verts() + M3DG->Sim_handler->H_Volume_Verts(std::vector<double>{1.0}) + M3DG->Sim_handler->H_SurfaceTension_Verts(std::vector<double>{1.0});
+            Hessian_temp = solver->Sim_handler->Calculate_Hessian_E_Verts() + solver->Sim_handler->H_Volume_Verts(std::vector<double>{1.0}) + solver->Sim_handler->H_SurfaceTension_Verts(std::vector<double>{1.0});
 
-        // for(int i = 0; i < M3DG->Beads.size(); i++) Hessian_temp += M3DG->Beads[i]->Bead_I->Hessian_IP();
+        // for(int i = 0; i < solver->Beads.size(); i++) Hessian_temp += solver->Beads[i]->Bead_I->Hessian_IP();
 
         // std::cout << "The number of nonzeros in the pre hessian are " << (Hessian_temp.nonZeros() + Hessian_temp.outerSize()) / 2 << "\n";
-        // Eigen::SparseMatrix<double> Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E() + M3DG->Sim_handler->H_Volume({1.0}) + M3DG->Sim_handler->H_SurfaceTension({1.0});
+        // Eigen::SparseMatrix<double> Hessian_temp = solver->Sim_handler->Calculate_Hessian_E() + solver->Sim_handler->H_Volume({1.0}) + solver->Sim_handler->H_SurfaceTension({1.0});
         Index idx = 0;
         // std::cout<<"Evaluating hessian of energy\n";
 
@@ -380,16 +380,16 @@ bool ShapeNLP::eval_h(
 
         Eigen::SparseMatrix<double> Hessian_temp;
         // if (m == 1)
-        //     Hessian_temp = obj_factor * M3DG->Sim_handler->Calculate_Hessian_E() + lambda[0] * M3DG->Sim_handler->H_Volume(std::vector<double>{1.0}); //+ obj_factor* M3DG->Sim_handler->Beads[0]->Bead_I->Hessian();
+        //     Hessian_temp = obj_factor * solver->Sim_handler->Calculate_Hessian_E() + lambda[0] * solver->Sim_handler->H_Volume(std::vector<double>{1.0}); //+ obj_factor* solver->Sim_handler->Beads[0]->Bead_I->Hessian();
         // if (m == 2)
-        //     Hessian_temp = obj_factor * M3DG->Sim_handler->Calculate_Hessian_E() + lambda[0] * M3DG->Sim_handler->H_Volume(std::vector<double>{1.0}) + lambda[1] * M3DG->Sim_handler->H_SurfaceTension({1.0});
+        //     Hessian_temp = obj_factor * solver->Sim_handler->Calculate_Hessian_E() + lambda[0] * solver->Sim_handler->H_Volume(std::vector<double>{1.0}) + lambda[1] * solver->Sim_handler->H_SurfaceTension({1.0});
 
         if (m == 1)
-            Hessian_temp = obj_factor * M3DG->Sim_handler->Calculate_Hessian_E_Verts() + lambda[0] * M3DG->Sim_handler->H_Volume_Verts(std::vector<double>{1.0}); //+ obj_factor* M3DG->Sim_handler->Beads[0]->Bead_I->Hessian();
+            Hessian_temp = obj_factor * solver->Sim_handler->Calculate_Hessian_E_Verts() + lambda[0] * solver->Sim_handler->H_Volume_Verts(std::vector<double>{1.0}); //+ obj_factor* solver->Sim_handler->Beads[0]->Bead_I->Hessian();
         if (m == 2)
-            Hessian_temp = obj_factor * M3DG->Sim_handler->Calculate_Hessian_E_Verts() + lambda[0] * M3DG->Sim_handler->H_Volume_Verts(std::vector<double>{1.0}) + lambda[1] * M3DG->Sim_handler->H_SurfaceTension_Verts(std::vector<double>{1.0});
+            Hessian_temp = obj_factor * solver->Sim_handler->Calculate_Hessian_E_Verts() + lambda[0] * solver->Sim_handler->H_Volume_Verts(std::vector<double>{1.0}) + lambda[1] * solver->Sim_handler->H_SurfaceTension_Verts(std::vector<double>{1.0});
 
-        // for(int i = 0; i < M3DG->Beads.size(); i++) Hessian_temp += obj_factor * M3DG->Beads[i]->Bead_I->Hessian_IP();
+        // for(int i = 0; i < solver->Beads.size(); i++) Hessian_temp += obj_factor * solver->Beads[i]->Bead_I->Hessian_IP();
         // std::cout << "The number of nonzeros in the hessian are " << (Hessian_temp.nonZeros() + Hessian_temp.outerSize()) / 2
         //   << "\n";
         if (nele_hess != (Hessian_temp.nonZeros() + Hessian_temp.outerSize()) / 2)
@@ -459,13 +459,13 @@ void ShapeNLP::finalize_solution(
     std::cout << "\n\nObjective value\n";
     std::cout << "f(x*) = " << obj_value << "\n";
     // std::cout<<" The vertex positions are :\n";
-    // for (int v =0; v < M3DG->mesh->nVertices(); v++) {
-    //     Vector3 pos = M3DG->geometry->inputVertexPositions[v];
+    // for (int v =0; v < solver->mesh->nVertices(); v++) {
+    //     Vector3 pos = solver->geometry->inputVertexPositions[v];
     //     std::cout << "Vertex " << v << ": (" << pos[0] << ", " << pos[1] << ", " << pos[2] << ")\n";
     // }
 
-    std::cout << "The target volume is " << M3DG->Sim_handler->Trgt_vol << " and the final volume is " << M3DG->geometry->totalVolume() << "\n";
-    std::cout << "The target area is " << M3DG->Sim_handler->Trgt_area << " and the final area is " << M3DG->geometry->totalArea() << "\n";
+    std::cout << "The target volume is " << solver->Sim_handler->Trgt_vol << " and the final volume is " << solver->geometry->totalVolume() << "\n";
+    std::cout << "The target area is " << solver->Sim_handler->Trgt_area << " and the final area is " << solver->geometry->totalArea() << "\n";
 }
 
 bool ShapeNLP::intermediate_callback(
@@ -484,12 +484,12 @@ bool ShapeNLP::intermediate_callback(
     IpoptCalculatedQuantities *ip_cq)
 {
 
-    M3DG->Save_mesh(iter);
+    solver->Save_mesh(iter);
     //
     // if(iter>1){
     // double T_A;
-    // for(Face f: M3DG->mesh->faces()){
-    //     T_A = M3DG->geometry->faceArea(f);
+    // for(Face f: solver->mesh->faces()){
+    //     T_A = solver->geometry->faceArea(f);
     //     if(T_A<1e-4){
     //         std::cout<<"Face "<< f.getIndex() << " has area "<< T_A << " at iteration "<< iter << "\n";
     //         return false;

@@ -26,7 +26,7 @@
 #include "args/args.hxx"
 #include "imgui.h"
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
@@ -69,7 +69,7 @@ bool Save = false;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-Mem3DG M3DG;
+MembraneSolver solver;
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
 // glm::vec<3, float> ORANGE_VEC = {1, 0.65, 0};
@@ -318,13 +318,13 @@ int main(int argc, char **argv)
             No_remesh_edges[e] = 1;
         }
     }
-    // M3DG.No_remesh_list=No_remesh_edges;
+    // solver.No_remesh_list=No_remesh_edges;
     // geometry->refreshQuantities();
 
-    M3DG = Mem3DG(mesh, geometry);
-    M3DG.pulling = true;
-    M3DG.pulling_force = pulling_constant;
-    M3DG.No_remesh_list_v = No_remesh_vertices;
+    solver = MembraneSolver(mesh, geometry);
+    solver.pulling = true;
+    solver.pulling_force = pulling_constant;
+    solver.No_remesh_list_v = No_remesh_vertices;
     size_t Not_remeshed_v = 0;
 
     std::string filename = basic_name + "Output_data.txt";
@@ -429,7 +429,7 @@ int main(int argc, char **argv)
             }
 
             // std::cout<< "The spontaneous curvature is " << H0<< "\n";
-            std::cout << "The system time is " << M3DG.system_time << "\n";
+            std::cout << "The system time is " << solver.system_time << "\n";
 
             std::cout << "A thousand iterations took " << chrono::duration_cast<chrono::milliseconds>(end - start).count() << " miliseconds\n\n\n";
 
@@ -439,7 +439,7 @@ int main(int argc, char **argv)
         // nu_evol= current_t <50000 ? nu_0 + (nu-nu_0)*current_t/50000 : nu;
         nu_evol = 1.0;
 
-        dt_sim = M3DG.integrate(TS, V_bar, nu_evol, c0, P0, KA, KB, Kd, Sim_data, time, Save);
+        dt_sim = solver.integrate(TS, V_bar, nu_evol, c0, P0, KA, KB, Kd, Sim_data, time, Save);
         if (Save == true)
         {
             Save = false;

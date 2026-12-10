@@ -869,7 +869,7 @@ SparseMatrix<double> E_Handler::Calculate_Hessian_Constraints_Verts()
 
 SparseMatrix<double> E_Handler::Calculate_Hessian_Constraints_Normal()
 {
-    // This hessian uses the vertex normals that have been previously calculated and stored in M3DG
+    // This hessian uses the vertex normals that have been previously calculated and stored in solver
     int N_verts = mesh->nVertices();
     // int N_beads = Beads.size();
     std::vector<double> Energy_constants_val;

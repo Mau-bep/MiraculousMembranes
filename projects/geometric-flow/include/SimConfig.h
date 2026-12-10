@@ -4,7 +4,7 @@
 //
 //   SimConfig cfg = load_config(path);        // parse + validate the json
 //   Simulation sim;
-//   build_simulation(cfg, sim);                // mesh, energies, beads, M3DG, E_Handler, remesher
+//   build_simulation(cfg, sim);                // mesh, energies, beads, solver, E_Handler, remesher
 //
 // Both main_cluster and main_visualize go through these two calls, so a new
 // option only needs to be added here.
@@ -24,7 +24,7 @@
 #include "ConvergenceMonitor.h"
 #include "Energy_Handler.h"
 #include "Interaction.h"
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
@@ -243,7 +243,7 @@ struct Simulation
     std::vector<std::unique_ptr<Interaction>> Interaction_container;
     std::vector<Bead> Beads; // reserved up front, never grows after build
 
-    Mem3DG M3DG;
+    MembraneSolver solver;
     E_Handler Sim_handler;
     RemeshOptions Options;
 };

@@ -1777,7 +1777,7 @@ SparseMatrix<double> Bead::H_Bead()
 
 
 // ---- Bead::Energy(): string-dispatched copy of the bead potentials, replaced by
-// Interaction::Tot_Energy() (the finite-difference check Mem3DG::Grad_Bead uses that now)
+// Interaction::Tot_Energy() (the finite-difference check MembraneSolver::Grad_Bead uses that now)
 double Bead::Energy()
 {
 

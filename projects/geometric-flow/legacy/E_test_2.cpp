@@ -34,7 +34,7 @@
 #include "imgui.h"
 
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 #include "Beads.h"
 
 
@@ -95,7 +95,7 @@ bool edge_length_adj;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-Mem3DG M3DG;
+MembraneSolver solver;
 Bead Bead_1;
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -837,7 +837,7 @@ int main(int argc, char** argv) {
     Bead_1.rc = 2.0*radius;
     // Bead_1.interaction="pulling";
     std::cout<<"THe cutoff radius is " << Bead_1.rc <<"\n";
-    M3DG = Mem3DG(mesh,geometry,Bead_1);
+    solver = MembraneSolver(mesh,geometry,Bead_1);
 
 
 
@@ -1138,8 +1138,8 @@ int main(int argc, char** argv) {
                 else{
                 avg_time = avg_time + (chrono::duration_cast<chrono::milliseconds>(end-start).count()- avg_time )/(current_t+1);
                 }
-                // std::cout<<"reinitializing M3DG?\n";
-                // M3DG = Mem3DG(mesh,geometry);
+                // std::cout<<"reinitializing solver?\n";
+                // solver = MembraneSolver(mesh,geometry);
             }
             else{
                 start = chrono::steady_clock::now();
@@ -1183,9 +1183,9 @@ int main(int argc, char** argv) {
                     Save=true;
                 }
                 double Volume;
-                M3DG=Mem3DG(mesh,geometry);
+                solver=MembraneSolver(mesh,geometry);
                 Volume = geometry->totalVolume();
-                dt_sim = M3DG.integrate(TS,targ_vol,P0,KA,Sim_data,time,Save);
+                dt_sim = solver.integrate(TS,targ_vol,P0,KA,Sim_data,time,Save);
                 time+=dt_sim;
 
             }
@@ -1202,12 +1202,12 @@ int main(int argc, char** argv) {
             geometry->refreshQuantities();
             }
 
-            // M3DG = Mem3DG(mesh,geometry);
+            // solver = MembraneSolver(mesh,geometry);
             // std::cout<<"Is the problem after this?";
             
-            // VertexData<Vector3> Volume_grad = M3DG.OsmoticPressure(1.0);
+            // VertexData<Vector3> Volume_grad = solver.OsmoticPressure(1.0);
             // std::cout<<"What is killing?\n";
-            // geometry->inputVertexPositions+=1e-2*M3DG.OsmoticPressure(1.0);
+            // geometry->inputVertexPositions+=1e-2*solver.OsmoticPressure(1.0);
             // std::cout<<"refreshing maybe?\n";
             geometry->refreshQuantities();
             
@@ -1366,7 +1366,7 @@ int main(int argc, char** argv) {
     filename = basic_name+"Bead_Gradient_evaluation_dx_"+std::to_string(0) + ".txt";
     Gradient_data_bead_dx.open(filename);
     Gradient_data_bead_dx << "Bead_gradient dx evaluation\n";
-    M3DG.Grad_Bead_dx(Gradient_data_bead_dx,true);
+    solver.Grad_Bead_dx(Gradient_data_bead_dx,true);
 
     Gradient_data_bead_dx.close();
 
@@ -1550,7 +1550,7 @@ int main(int argc, char** argv) {
         // Gradient_data.open(filename);
         // // std::ofstream o(basic_name+std::to_string(current_t)+".obj");
         // Gradient_data<< "Volume grad\n";
-        // M3DG.Grad_Vol(Gradient_data,P0,V_bar,true);
+        // solver.Grad_Vol(Gradient_data,P0,V_bar,true);
 
         // Gradient_data.close();
         double A_bar=4*PI*pow(3*V_bar/(4*PI*nu_evol),2.0/3.0);
@@ -1558,7 +1558,7 @@ int main(int argc, char** argv) {
         // filename = basic_name+"Area_Gradient_evaluation_"+std::to_string(current_t) + ".txt";
         // Gradient_data_area.open(filename);
         // Gradient_data_area<< "Area grad\n";
-        // M3DG.Grad_Area(Gradient_data_area,A_bar,KA,true);
+        // solver.Grad_Area(Gradient_data_area,A_bar,KA,true);
 
         // Gradient_data_area.close();
 
@@ -1566,7 +1566,7 @@ int main(int argc, char** argv) {
         // Gradient_data_bending.open(filename);
         // Gradient_data_bending<< "Bending grad\n";
         // double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
-        // M3DG.Grad_Bending(Gradient_data_bending,H_bar,KB,true);
+        // solver.Grad_Bending(Gradient_data_bending,H_bar,KB,true);
         // Gradient_data_bending.close();
 
 
@@ -1574,7 +1574,7 @@ int main(int argc, char** argv) {
         // Gradient_data_bending_norms.open(filename);
         // Gradient_data_bending_norms<< "Bending grad norm diff\n";
         // // double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
-        // M3DG.Grad_Bending_2(Gradient_data_bending_norms,H_bar,KB);
+        // solver.Grad_Bending_2(Gradient_data_bending_norms,H_bar,KB);
         // Gradient_data_bending_norms.close();
         
 
@@ -1582,7 +1582,7 @@ int main(int argc, char** argv) {
         // filename = basic_name+"Area_tot_Gradient_evaluation_"+std::to_string(current_t) + ".txt";
         // Gradient_data_tot_area.open(filename);
         // Gradient_data_tot_area<<"Area tot grad\n";
-        // M3DG.Grad_tot_Area(Gradient_data_tot_area,true);
+        // solver.Grad_tot_Area(Gradient_data_tot_area,true);
         // Gradient_data_tot_area.close();
 
 
@@ -1592,7 +1592,7 @@ int main(int argc, char** argv) {
         // double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
 
         std::cout<<"\t\t\t\t HERE\n";
-        M3DG.Grad_Bead(Gradient_data_bead,true,false);
+        solver.Grad_Bead(Gradient_data_bead,true,false);
         Gradient_data_bead.close();
 
 
@@ -1610,11 +1610,11 @@ int main(int argc, char** argv) {
      
     nu_evol= time<50 ? nu_0 + (nu-nu_0)*time/50 : nu; 
     if(with_bead){
-        // dt_sim=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_bead_data,Bead_data,Save_data,pulling);
+        // dt_sim=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_bead_data,Bead_data,Save_data,pulling);
         
     }
     else{
-    dt_sim=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_data);
+    dt_sim=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_data);
     }
 
     if(dt_sim==-1)
@@ -1635,7 +1635,7 @@ int main(int argc, char** argv) {
     // std::ofstream Gradient_data_bending_2(filename);
     // Gradient_data_bending_2<< "Bending gradients per component\n";
     // // double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
-    // M3DG.Bending_test(Gradient_data_bending_2,H_bar,KB);
+    // solver.Bending_test(Gradient_data_bending_2,H_bar,KB);
 
     // Gradient_data_bending_2.close();
 

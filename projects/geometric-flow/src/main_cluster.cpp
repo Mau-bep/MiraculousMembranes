@@ -104,8 +104,8 @@ namespace
 
         // The sizing fields are only printed, but computing them registers
         // geometry quantities, so this stays to keep runs bit-identical.
-        FaceData<double> F_sizings = sim.M3DG.Face_sizings();
-        VertexData<double> Sizings = sim.M3DG.Vert_sizing(F_sizings);
+        FaceData<double> F_sizings = sim.solver.Face_sizings();
+        VertexData<double> Sizings = sim.solver.Vert_sizing(F_sizings);
 
         double min_edge_l = 1e4, max_edge_l = -1, avg_edge_l = 0.0;
         for (Edge e : mesh->edges())
@@ -163,7 +163,7 @@ namespace
             else if (Switch == "BFGS")
             {
                 run.Integration = "BFGS";
-                sim.M3DG.BFGS_iter = 0;
+                sim.solver.BFGS_iter = 0;
             }
             else if (Switch == "IpOpt" || Switch == "IpOpt-Normal")
             {
@@ -173,7 +173,7 @@ namespace
             else if (Switch == "BFGS-Normal")
             {
                 run.Integration = "BFGS-Normal";
-                sim.M3DG.BFGS_iter = 0;
+                sim.solver.BFGS_iter = 0;
                 run.remesh_every = -1;
             }
             else if (Switch == "Freeze_beads" || Switch == "Free_beads")
@@ -327,7 +327,7 @@ namespace
     void fix_small_angles(Simulation &sim)
     {
         remeshSmallAngles(*sim.mesh, *sim.geometry, sim.Options);
-        sim.M3DG.BFGS_iter = 0;
+        sim.solver.BFGS_iter = 0;
         sim.mesh->compress();
         sim.geometry->refreshQuantities();
     }
@@ -393,7 +393,7 @@ namespace
         set_axis_constraint(sim, false);
         log_polish(sim, run, current_t, "relaxed");
         run.Integration = sim.cfg.polish.then;
-        sim.M3DG.BFGS_iter = 0;
+        sim.solver.BFGS_iter = 0;
         if (run.Integration == "BFGS-Normal")
             run.remesh_every = -1;
     }
@@ -427,7 +427,7 @@ namespace
         const size_t nV_rejected = sim.mesh->nVertices();
         restore_snapshot(sim, undo.snap);
         undo.armed = false;
-        sim.M3DG.BFGS_iter = 0;
+        sim.solver.BFGS_iter = 0;
         sim.Sim_handler.update_vertex_normals();
         run.n_rollback++;
         run.remesh_pause_until = current_t + p.wait + 1;
@@ -465,8 +465,8 @@ namespace
         double E = 0.0;
         energy_terms(sim, E);
         undo_remesh(sim, run, undo, current_t, "failed_step", undo.E_before, E, E);
-        sim.M3DG.remesh_flag = false;
-        sim.M3DG.step_failed = false;
+        sim.solver.remesh_flag = false;
+        sim.solver.step_failed = false;
     }
 
     // A remesh that is kept leaves `undo` armed until the step after it is done
@@ -530,7 +530,7 @@ namespace
         run.n_remesh++;
         run.remesh_op = remesh(*sim.mesh, *sim.geometry, sim.Options);
         sim.geometry->refreshQuantities();
-        sim.M3DG.BFGS_iter = 0;
+        sim.solver.BFGS_iter = 0;
         sim.Sim_handler.update_vertex_normals();
         if (check_undo(sim, run, undo, current_t))
             return;
@@ -620,7 +620,7 @@ namespace
         // Rebuilt every step (with a boundary it used to grow by six entries per step)
         std::vector<std::string> &Constraints = run.Constraints;
         Constraints.clear();
-        if (!sim.M3DG.boundary)
+        if (!sim.solver.boundary)
             Constraints.push_back("Volume");
         for (const std::string &name : sim.Energies)
             if (name == "Area_constraint")
@@ -635,7 +635,7 @@ namespace
             // One multiplier per row of the constraint Jacobian, CMx..Rz included
             // (only the volume and area ones are updated, the others stay zero)
             Sim_handler.Lagrange_mult = Eigen::VectorXd::Zero(Constraints.size());
-            if (!sim.M3DG.boundary)
+            if (!sim.solver.boundary)
             {
                 int ia = index_of(sim.Energies, "Area_constraint");
                 Sim_handler.Trgt_vol = sim.V_bar;
@@ -645,9 +645,9 @@ namespace
         }
 
         std::vector<std::string> Data_filenames(0);
-        run.dt_sim = sim.M3DG.integrate_Newton(Sim_data, run.time, run.Bead_filenames, save, Constraints, Data_filenames);
+        run.dt_sim = sim.solver.integrate_Newton(Sim_data, run.time, run.Bead_filenames, save, Constraints, Data_filenames);
 
-        if (sim.M3DG.small_TS)
+        if (sim.solver.small_TS)
         {
             run.Integration = "Gradient_descent";
             run.Switch_times_map["Newton"] = current_t + 1;
@@ -667,7 +667,7 @@ namespace
         {
             Constraints.resize(0);
             Sim_handler.update_vertex_normals();
-            if (!sim.M3DG.boundary)
+            if (!sim.solver.boundary)
             {
                 Constraints.push_back("Volume");
                 int ia = index_of(sim.Energies, "Area_constraint");
@@ -707,9 +707,9 @@ namespace
         Sim_handler.Constraints = Constraints;
 
         std::vector<std::string> Data_filenames(0);
-        run.dt_sim = sim.M3DG.integrate_Newton_Normal(Sim_data, run.time, run.Bead_filenames, save, Constraints, Data_filenames);
+        run.dt_sim = sim.solver.integrate_Newton_Normal(Sim_data, run.time, run.Bead_filenames, save, Constraints, Data_filenames);
 
-        if (sim.M3DG.small_TS)
+        if (sim.solver.small_TS)
         {
             std::cout << "We will do GD for the next 100 steps\n";
             run.Integration = "Gradient_descent";
@@ -730,7 +730,7 @@ namespace
             run.Switch_times_map[name] = -1;
 
         std::vector<std::string> Constraints(0);
-        if (!sim.M3DG.boundary)
+        if (!sim.solver.boundary)
             Constraints = std::vector<std::string>{"Volume"};
         double A_target = 0.0;
         for (size_t i = 0; i < sim.Energies.size(); i++)
@@ -757,20 +757,20 @@ namespace
 
     void step_integrator(Simulation &sim, RunState &run, size_t current_t, std::ofstream &Sim_data, bool save)
     {
-        Mem3DG &M3DG = sim.M3DG;
+        MembraneSolver &solver = sim.solver;
         const std::string &Integration = run.Integration;
         if (Integration == "Gradient_descent")
         {
-            run.dt_sim = M3DG.integrate(Sim_data, run.time, run.Bead_filenames, save);
+            run.dt_sim = solver.integrate(Sim_data, run.time, run.Bead_filenames, save);
         }
         else if (Integration == "BFGS")
         {
-            M3DG.m = sim.cfg.bfgs_saved_states;
-            run.dt_sim = M3DG.integrate_BFGS(Sim_data, run.time, run.Bead_filenames, save);
-            if (M3DG.remesh_flag)
+            solver.m = sim.cfg.bfgs_saved_states;
+            run.dt_sim = solver.integrate_BFGS(Sim_data, run.time, run.Bead_filenames, save);
+            if (solver.remesh_flag)
             {
                 run.remesh_every = 1;
-                M3DG.remesh_flag = false;
+                solver.remesh_flag = false;
                 std::cout << "We need to remesh before we can continue with the iteration\n";
             }
         }
@@ -788,14 +788,14 @@ namespace
         }
         else if (Integration == "BFGS-Normal")
         {
-            if (M3DG.BFGS_iter == 0)
+            if (solver.BFGS_iter == 0)
                 sim.Sim_handler.update_vertex_normals();
-            M3DG.m = sim.cfg.bfgs_saved_states;
-            run.dt_sim = M3DG.integrate_BFGS_Normal(Sim_data, run.time, run.Bead_filenames, save);
-            if (M3DG.remesh_flag)
+            solver.m = sim.cfg.bfgs_saved_states;
+            run.dt_sim = solver.integrate_BFGS_Normal(Sim_data, run.time, run.Bead_filenames, save);
+            if (solver.remesh_flag)
             {
                 run.remesh_every = 1;
-                M3DG.remesh_flag = false;
+                solver.remesh_flag = false;
                 std::cout << "We need to remesh before we can continue with the iteration\n";
             }
             else
@@ -822,12 +822,12 @@ namespace
             run.monitored = run.Integration;
         }
 
-        Mem3DG &M3DG = sim.M3DG;
-        if (!monitor.add_step(M3DG.E_step_start, M3DG.E_step_end))
+        MembraneSolver &solver = sim.solver;
+        if (!monitor.add_step(solver.E_step_start, solver.E_step_end))
             return false;
 
         const StoppingParams &p = monitor.params();
-        const double E = M3DG.E_step_end;
+        const double E = solver.E_step_end;
         const double dE_rel = monitor.window_dE_rel();
         // BFGS moves along the full gradient and may not have normals yet
         const double f_rms = force_density_rms(*sim.mesh, *sim.geometry, sim.Sim_handler.Current_grad,
@@ -857,7 +857,7 @@ namespace
             // Same as the "BFGS-Normal" switch
             std::cout << "The BFGS energy has plateaued at t = " << current_t << ", switching to BFGS-Normal\n";
             run.Integration = "BFGS-Normal";
-            M3DG.BFGS_iter = 0;
+            solver.BFGS_iter = 0;
             run.remesh_every = -1;
         }
         if (converged && !normal && !p.bfgs_switch && p.normal_stop)
@@ -891,7 +891,7 @@ namespace
         if (run.tiny_steps == n)
         {
             std::cout << run.Integration << " stalled at t = " << current_t << ", resetting the L-BFGS history\n";
-            sim.M3DG.BFGS_iter = 0;
+            sim.solver.BFGS_iter = 0;
         }
         else if (run.tiny_steps >= 2 * n)
         {
@@ -903,7 +903,7 @@ namespace
             }
             std::cout << "BFGS is still stalled at t = " << current_t << ", switching to BFGS-Normal\n";
             run.Integration = "BFGS-Normal";
-            sim.M3DG.BFGS_iter = 0;
+            sim.solver.BFGS_iter = 0;
             run.remesh_every = -1;
         }
         return false;
@@ -926,8 +926,8 @@ namespace
     // can be loaded by main_visualize and its final energies read.
     void save_last_step(Simulation &sim, const RunState &run, size_t step)
     {
-        Mem3DG &M3DG = sim.M3DG;
-        M3DG.discreteTs = step;
+        MembraneSolver &solver = sim.solver;
+        solver.discreteTs = step;
         sim.geometry->refreshQuantities();
         sim.Sim_handler.Calculate_gradient(); // bead forces and gradient norms of this state
         double tot_E = 0;
@@ -937,8 +937,8 @@ namespace
         if (sim.cfg.dump_forces)
             Save_forces(sim, run.basic_name, step);
         std::ofstream Sim_data(run.output_file, std::ios_base::app);
-        M3DG.write_output_row(Sim_data, run.time, sim.geometry->totalVolume(), sim.geometry->totalArea(), tot_E, run.dt_sim);
-        M3DG.write_bead_rows(run.Bead_filenames);
+        solver.write_output_row(Sim_data, run.time, sim.geometry->totalVolume(), sim.geometry->totalArea(), tot_E, run.dt_sim);
+        solver.write_bead_rows(run.Bead_filenames);
         std::cout << "Final state saved as step " << step << ", total energy " << tot_E << "\n";
     }
 
@@ -1349,7 +1349,7 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
     const SimConfig &cfg = sim.cfg;
-    Mem3DG &M3DG = sim.M3DG;
+    MembraneSolver &solver = sim.solver;
 
     RunState run;
     run.Integration = cfg.integration;
@@ -1402,9 +1402,9 @@ int main(int argc, char **argv)
 
         Save_mesh(sim.mesh, sim.geometry, run.basic_name, 0);
     }
-    M3DG.basic_name = run.basic_name;
-    M3DG.BFGS_iter = 0;
-    M3DG.Newton_iter = 0;
+    solver.basic_name = run.basic_name;
+    solver.BFGS_iter = 0;
+    solver.Newton_iter = 0;
     if (resuming)
     {
         // Redo what the saved switches did before step N, then continue with the schedule
@@ -1424,7 +1424,7 @@ int main(int argc, char **argv)
         run.last_remesh = start_t;
         run.dt_sim = 1.0; // a zero dt_sim forces a remesh on the first step, the saved mesh is already remeshed
         run.resumed_first_step = true;
-        M3DG.system_time = start_t;
+        solver.system_time = start_t;
         sim.Sim_handler.update_vertex_normals();
     }
     else
@@ -1432,7 +1432,7 @@ int main(int argc, char **argv)
         apply_initial_perturbations(sim, run);
     }
 
-    if (!M3DG.boundary)
+    if (!solver.boundary)
         sim.Sim_handler.Constraints.push_back("Volume_constraint");
 
     int coverage_index = index_of(sim.Energies, "Coverage");
@@ -1451,7 +1451,7 @@ int main(int argc, char **argv)
     for (size_t current_t = start_t; current_t <= Final_t; current_t++)
     {
         last_t = current_t;
-        M3DG.discreteTs = current_t;
+        solver.discreteTs = current_t;
         apply_switches(sim, run, current_t);
         update_area_target(sim);
 
@@ -1485,11 +1485,11 @@ int main(int argc, char **argv)
         if (cfg.debug_dump_every > 0 && current_t % cfg.debug_dump_every == 0)
             dump_state(sim, run, current_t);
 
-        for (Bead *b : M3DG.Beads)
+        for (Bead *b : solver.Beads)
             if (b->state == "manual")
                 b->update_state();
 
-        if (M3DG.small_TS && current_t - start_t > (Final_t - start_t) * 0.2 && cfg.finish_sim)
+        if (solver.small_TS && current_t - start_t > (Final_t - start_t) * 0.2 && cfg.finish_sim)
         {
             std::cout << "Ending sim due to small TS at t = " << current_t << "\n";
             break;
@@ -1498,7 +1498,7 @@ int main(int argc, char **argv)
         {
             undo_failed_step(sim, run, undo, current_t);
         }
-        else if (run.dt_sim < 0 && M3DG.step_failed)
+        else if (run.dt_sim < 0 && solver.step_failed)
         {
             std::cout << "The line search hit a nan at timestep " << current_t << ", ending the run\n";
             break;
@@ -1510,12 +1510,12 @@ int main(int argc, char **argv)
                 break;
             run.Integration = "BFGS-Normal";
             std::cout << "Switching to BFGS-Normal\n";
-            M3DG.BFGS_iter = 0;
+            solver.BFGS_iter = 0;
         }
         else
         {
             run.time += run.dt_sim;
-            M3DG.system_time += 1;
+            solver.system_time += 1;
             if (handle_stall(sim, run, current_t) || monitor_convergence(sim, run, monitor, current_t))
             {
                 Sim_data.close();
@@ -1546,9 +1546,9 @@ int main(int argc, char **argv)
         std::ofstream timing(run.basic_name + (resuming ? "Timing_from_" + std::to_string(start_t) + ".txt" : "Timing.txt"));
         timing << "wall_ms " << ms_since(run_start) << "\nremesh_ms " << remeshing_elapsed_time << "\nintegrate_ms "
                << integrate_elapsed_time << "\nsave_ms " << saving_mesh_time << "\nremeshes " << run.n_remesh << "\nremesh_rollbacks " << run.n_rollback
-               << "\nvertices " << sim.mesh->nVertices() << "\nlbfgs_pairs " << M3DG.lbfgs_pairs
-               << "\nlbfgs_negative_sy " << M3DG.lbfgs_negative_sy << "\nlbfgs_restarts " << M3DG.lbfgs_restarts
-               << "\nlbfgs_uphill " << M3DG.lbfgs_uphill << "\nline_search_skipped " << M3DG.skipped_trials << "\n";
+               << "\nvertices " << sim.mesh->nVertices() << "\nlbfgs_pairs " << solver.lbfgs_pairs
+               << "\nlbfgs_negative_sy " << solver.lbfgs_negative_sy << "\nlbfgs_restarts " << solver.lbfgs_restarts
+               << "\nlbfgs_uphill " << solver.lbfgs_uphill << "\nline_search_skipped " << solver.skipped_trials << "\n";
         // Where the integrator time goes: energy and gradient evaluations, per term
         const E_Handler &h = sim.Sim_handler;
         timing << "energy_calls " << h.energy_calls << "\nenergy_memo_hits " << h.energy_memo_hits << "\nenergy_ms "
@@ -1559,9 +1559,9 @@ int main(int argc, char **argv)
         for (size_t i = 0; i < h.term_gradient_ms.size(); i++)
             timing << "gradient_ms_" << i << "_" << h.Energies[i] << " " << h.term_gradient_ms[i] << "\n";
     }
-    if (M3DG.lbfgs_pairs > 0)
-        std::cout << "L-BFGS: " << M3DG.lbfgs_pairs << " curvature pairs, " << M3DG.lbfgs_negative_sy
-                  << " with s.y < 0, " << M3DG.lbfgs_restarts << " restarts, " << M3DG.lbfgs_uphill
+    if (solver.lbfgs_pairs > 0)
+        std::cout << "L-BFGS: " << solver.lbfgs_pairs << " curvature pairs, " << solver.lbfgs_negative_sy
+                  << " with s.y < 0, " << solver.lbfgs_restarts << " restarts, " << solver.lbfgs_uphill
                   << " uphill directions replaced\n";
     std::cout << "Energy evaluations: " << sim.Sim_handler.energy_calls << " (" << sim.Sim_handler.energy_memo_hits
               << " reused, " << sim.Sim_handler.energy_ms

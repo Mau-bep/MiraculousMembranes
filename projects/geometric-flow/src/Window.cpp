@@ -33,7 +33,7 @@
 // #include "willmore-flow.h"
 // #include "willmore-flow-2.h"
 // #include "willmore-flow-scho.h"
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 // #include "membrane-flow.h"
 
 
@@ -89,7 +89,7 @@ MeanCurvatureFlow MCF;
 
 // WillmoreFlow2 WF2;
 // WillmoreFlowScho WFS;
-Mem3DG M3DG;
+MembraneSolver solver;
 
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -211,7 +211,7 @@ void functionCallback() {
     // }
     if (ImGui::Button("Mem 3DG")) {
         // for(int m =0; m<100 ; m++){
-        // M3DG.integrate(TS,V_bar,nu,c0,P0,KA,KB,Kd);
+        // solver.integrate(TS,V_bar,nu,c0,P0,KA,KB,Kd);
         
         geometry->normalize(CoM, false);
         redraw();
@@ -348,7 +348,7 @@ int main(int argc, char** argv) {
 
     // WF2 = WillmoreFlow2(mesh,geometry);
     // WFS = WillmoreFlowScho(mesh,geometry);
-    M3DG = Mem3DG(mesh,geometry);
+    solver = MembraneSolver(mesh,geometry);
     
 
     // Add visualization options.

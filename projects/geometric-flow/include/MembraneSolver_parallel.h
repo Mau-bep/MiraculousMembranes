@@ -9,7 +9,7 @@
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
 
-class Mem3DG_p {
+class MembraneSolverParallel {
 
   public:
     ManifoldSurfaceMesh* mesh;
@@ -22,8 +22,8 @@ class Mem3DG_p {
     double system_time;
     double grad_norm;
     // constructors
-    Mem3DG_p() {};
-    Mem3DG_p(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo);
+    MembraneSolverParallel() {};
+    MembraneSolverParallel(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo);
 
 
     virtual VertexData<Vector3> buildFlowOperator(double h, double V_bar, double nu, double c0, double P0,double KA,double KB,double Kd) const;

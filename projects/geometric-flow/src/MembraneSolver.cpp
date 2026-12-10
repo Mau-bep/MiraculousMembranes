@@ -1,5 +1,5 @@
 // Implement member functions for MeanCurvatureFlow class.
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 #include "Energy_Handler.h"
 #include <algorithm>
@@ -21,7 +21,7 @@
  * Input: The surface mesh <inputMesh> and geometry <inputGeo>.
  */
 using namespace std;
-Mem3DG::Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo)
+MembraneSolver::MembraneSolver(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo)
 {
 
   // Build member variables: mesh, geometry
@@ -56,7 +56,7 @@ Mem3DG::Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo)
   var_Grad = 0;
   Turn_normal_iter = false;
 }
-Mem3DG::Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo, Bead input_Bead)
+MembraneSolver::MembraneSolver(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo, Bead input_Bead)
 {
 
   // Build member variables: mesh, geometry
@@ -80,7 +80,7 @@ Mem3DG::Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo,
   remesh_flag = false;
 }
 
-Mem3DG::Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo, bool test)
+MembraneSolver::MembraneSolver(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo, bool test)
 {
 
   // Build member variables: mesh, geometry
@@ -104,7 +104,7 @@ Mem3DG::Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo,
 // Destructor: clear internal containers. This class does not own
 // `mesh`, `geometry`, or `Sim_handler` so those pointers are not
 // deleted here.
-Mem3DG::~Mem3DG()
+MembraneSolver::~MembraneSolver()
 {
   Beads.clear();
   s_list.clear();
@@ -112,7 +112,7 @@ Mem3DG::~Mem3DG()
   rho_list.clear();
 }
 
-void Mem3DG::Add_bead(Bead *bead)
+void MembraneSolver::Add_bead(Bead *bead)
 {
 
   Beads.push_back(bead);
@@ -127,7 +127,7 @@ void Mem3DG::Add_bead(Bead *bead)
 // field (and field_aware) its leftmost vertex is moved to x = -1 instead.
 // Returns the value the beads are shifted back by: the old centre of mass, or
 // the field displacement.
-Vector3 Mem3DG::recenter_membrane(bool field_aware)
+Vector3 MembraneSolver::recenter_membrane(bool field_aware)
 {
   if (field_aware && Field != "None")
   {
@@ -147,7 +147,7 @@ Vector3 Mem3DG::recenter_membrane(bool field_aware)
   return CoM;
 }
 
-VertexData<Vector3> Mem3DG::SurfaceGrad() const
+VertexData<Vector3> MembraneSolver::SurfaceGrad() const
 {
 
   size_t index;
@@ -169,7 +169,7 @@ VertexData<Vector3> Mem3DG::SurfaceGrad() const
 }
 
 /**
- * @brief Performs the backtracking algorithm for the Mem3DG class.
+ * @brief Performs the backtracking algorithm for the MembraneSolver class.
  *
  *
  * @return The optimal step size for the backtracking algorithm.
@@ -178,7 +178,7 @@ VertexData<Vector3> Mem3DG::SurfaceGrad() const
 // bead_step sigma (0.1 unless "line_search_bead_step" says otherwise), estimated
 // as |F_b| alpha or, with bead_test_displacement, measured from the position
 // before the search (Bead_init)
-bool Mem3DG::beads_within_reach(double alpha, const std::vector<Vector3> &Bead_init) const
+bool MembraneSolver::beads_within_reach(double alpha, const std::vector<Vector3> &Bead_init) const
 {
   bool ok = true;
   for (size_t i = 0; i < Beads.size(); i++)
@@ -191,7 +191,7 @@ bool Mem3DG::beads_within_reach(double alpha, const std::vector<Vector3> &Bead_i
   return ok;
 }
 
-double Mem3DG::Backtracking()
+double MembraneSolver::Backtracking()
 {
   // std::cout << "Backtracking\n";
 
@@ -419,7 +419,7 @@ double Mem3DG::Backtracking()
 
 // Line search of the Newton methods on the norm of the Lagrangian gradient.
 // normal = true for the normal-direction variant (Newton-Normal).
-double Mem3DG::Backtracking_newton(Eigen::VectorXd p_lambda, double Projection, double Current_grad_norm, bool normal)
+double MembraneSolver::Backtracking_newton(Eigen::VectorXd p_lambda, double Projection, double Current_grad_norm, bool normal)
 {
 
   double c1 = 0.2;
@@ -742,7 +742,7 @@ double Mem3DG::Backtracking_newton(Eigen::VectorXd p_lambda, double Projection, 
 }
 
 // The Calculate_Lag_norm functions accumulate into their argument
-double Mem3DG::lagrangian_norm(bool normal)
+double MembraneSolver::lagrangian_norm(bool normal)
 {
   double norm = 0.0;
   if (normal)
@@ -754,27 +754,27 @@ double Mem3DG::lagrangian_norm(bool normal)
   return 0.5 * norm;
 }
 
-double Mem3DG::Backtracking_grad(Eigen::VectorXd p_lambda, double Projection, double Current_grad_norm)
+double MembraneSolver::Backtracking_grad(Eigen::VectorXd p_lambda, double Projection, double Current_grad_norm)
 {
   return Backtracking_newton(p_lambda, Projection, Current_grad_norm, false);
 }
 
-double Mem3DG::Backtracking_grad_Normal(Eigen::VectorXd p_lambda, double Projection, double Current_grad_norm)
+double MembraneSolver::Backtracking_grad_Normal(Eigen::VectorXd p_lambda, double Projection, double Current_grad_norm)
 {
   return Backtracking_newton(p_lambda, Projection, Current_grad_norm, true);
 }
 
 /**
- * @brief Performs the backtracking algorithm for the Mem3DG class using a Force given.
+ * @brief Performs the backtracking algorithm for the MembraneSolver class using a Force given.
  *
- * This function is responsible for performing the backtracking algorithm in the Mem3DG class. It takes in the force vector, a vector of energy names, and a matrix of energy constants as input. It updates the position of the vertices and beads based on the force, and calculates the energy values for each energy term. It then performs backtracking to find the optimal step size that minimizes the energy.
+ * This function is responsible for performing the backtracking algorithm in the MembraneSolver class. It takes in the force vector, a vector of energy names, and a matrix of energy constants as input. It updates the position of the vertices and beads based on the force, and calculates the energy values for each energy term. It then performs backtracking to find the optimal step size that minimizes the energy.
  *
  * @param Force The force vector applied to the vertices.
  * @param Energies A vector of energy names.
  * @param Energy_constants A matrix of energy constants.
  * @return The optimal step size for the backtracking algorithm.
  */
-double Mem3DG::Backtracking_BFGS(VertexData<Vector3> Force, std::vector<Vector3> Bead_forces)
+double MembraneSolver::Backtracking_BFGS(VertexData<Vector3> Force, std::vector<Vector3> Bead_forces)
 {
 
   double c1 = 1e-4;
@@ -1028,7 +1028,7 @@ double Mem3DG::Backtracking_BFGS(VertexData<Vector3> Force, std::vector<Vector3>
 // One row of Output_data.txt:
 // time step Volume Area <energy values> Total_E <gradient norms> backtrackstep [Delta_a]
 // Delta_a, the reduced area difference, is the last column and only there when there is a Bilayer energy
-void Mem3DG::write_output_row(std::ofstream &Sim_data, double t, double Volume, double Area, double tot_E, double step) const
+void MembraneSolver::write_output_row(std::ofstream &Sim_data, double t, double Volume, double Area, double tot_E, double step) const
 {
   Sim_data << t << " " << discreteTs << " " << Volume << " " << Area << " ";
   for (size_t i = 0; i < Sim_handler->Energies.size(); i++)
@@ -1043,7 +1043,7 @@ void Mem3DG::write_output_row(std::ofstream &Sim_data, double t, double Volume, 
 }
 
 // One row per bead in Bead_<i>_data.txt: step position force
-void Mem3DG::write_bead_rows(const std::vector<std::string> &Bead_data_filenames) const
+void MembraneSolver::write_bead_rows(const std::vector<std::string> &Bead_data_filenames) const
 {
   for (size_t i = 0; i < Beads.size(); i++)
   {
@@ -1052,7 +1052,7 @@ void Mem3DG::write_bead_rows(const std::vector<std::string> &Bead_data_filenames
   }
 }
 
-double Mem3DG::integrate(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data)
+double MembraneSolver::integrate(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data)
 {
 
   auto start = chrono::steady_clock::now();
@@ -1128,7 +1128,7 @@ double Mem3DG::integrate(std::ofstream &Sim_data, double time, std::vector<std::
 
 // L-BFGS two-loop recursion: applies the inverse Hessian estimate stored in
 // s_list/y_list/rho_list to q. q is overwritten by the first loop.
-Eigen::VectorXd Mem3DG::lbfgs_direction(Eigen::VectorXd &q) const
+Eigen::VectorXd MembraneSolver::lbfgs_direction(Eigen::VectorXd &q) const
 {
   std::vector<double> alpha_list(m);
   // Without consistent_window the first loop stops one pair short once the
@@ -1158,14 +1158,14 @@ Eigen::VectorXd Mem3DG::lbfgs_direction(Eigen::VectorXd &q) const
 
 // Statistics of the stored curvature pairs; with the default force-difference
 // pairs s.y is negative wherever the energy is locally convex
-void Mem3DG::count_curvature_pair(double sy)
+void MembraneSolver::count_curvature_pair(double sy)
 {
   lbfgs_pairs++;
   if (sy < 0.0)
     lbfgs_negative_sy++;
 }
 
-double Mem3DG::integrate_BFGS_Normal(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data)
+double MembraneSolver::integrate_BFGS_Normal(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data)
 {
   auto start = chrono::steady_clock::now();
   auto end = chrono::steady_clock::now();
@@ -1414,7 +1414,7 @@ double Mem3DG::integrate_BFGS_Normal(std::ofstream &Sim_data, double time, std::
   return backtrackstep;
 }
 
-double Mem3DG::integrate_BFGS(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data)
+double MembraneSolver::integrate_BFGS(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data)
 {
 
   // We need to store the Hessian somewhere, maybe it should be received as a pointer
@@ -1646,7 +1646,7 @@ double Mem3DG::integrate_BFGS(std::ofstream &Sim_data, double time, std::vector<
 
 // Right-hand side of a constraint row in the Newton systems: minus the
 // constraint violation (the centre of mass and rotation rows are zero).
-double Mem3DG::constraint_rhs(const std::string &name, double area) const
+double MembraneSolver::constraint_rhs(const std::string &name, double area) const
 {
   if (name == "Volume")
     return -1 * (geometry->totalVolume() - Sim_handler->Trgt_vol);
@@ -1655,7 +1655,7 @@ double Mem3DG::constraint_rhs(const std::string &name, double area) const
   return 0.0;
 }
 
-double Mem3DG::integrate_Newton(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data, std::vector<std::string> Constraints, std::vector<std::string> Data_filenames)
+double MembraneSolver::integrate_Newton(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data, std::vector<std::string> Constraints, std::vector<std::string> Data_filenames)
 {
 
   auto start = chrono::steady_clock::now();
@@ -1879,7 +1879,7 @@ double Mem3DG::integrate_Newton(std::ofstream &Sim_data, double time, std::vecto
   return backtrackstep;
 }
 
-VertexData<Vector3> Mem3DG::Newton_Normal_step(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data, std::vector<std::string> Constraints, std::vector<std::string> Data_filenames)
+VertexData<Vector3> MembraneSolver::Newton_Normal_step(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data, std::vector<std::string> Constraints, std::vector<std::string> Data_filenames)
 {
   std::cout << "THe lagrange multipliers are " << Sim_handler->Lagrange_mult.transpose() << "\n";
   auto start = chrono::steady_clock::now();
@@ -2054,7 +2054,7 @@ VertexData<Vector3> Mem3DG::Newton_Normal_step(std::ofstream &Sim_data, double t
   return Force_result;
   //
 }
-double Mem3DG::integrate_Newton_Normal(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data, std::vector<std::string> Constraints, std::vector<std::string> Data_filenames)
+double MembraneSolver::integrate_Newton_Normal(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data, std::vector<std::string> Constraints, std::vector<std::string> Data_filenames)
 {
   std::cout << "THe lagrange multipliers are " << Sim_handler->Lagrange_mult.transpose() << "\n";
   auto start = chrono::steady_clock::now();
@@ -2292,7 +2292,7 @@ double Mem3DG::integrate_Newton_Normal(std::ofstream &Sim_data, double time, std
 
 // The exponent will be 1e-6
 
-VertexData<Vector3> Mem3DG::Grad_Bead(std::ofstream &Gradient_file, bool Save, bool Projection)
+VertexData<Vector3> MembraneSolver::Grad_Bead(std::ofstream &Gradient_file, bool Save, bool Projection)
 {
 
   // Finite differences of the bead's interaction energy, compared with its
@@ -2394,7 +2394,7 @@ VertexData<Vector3> Mem3DG::Grad_Bead(std::ofstream &Gradient_file, bool Save, b
   return Finite_grad;
 }
 
-VertexData<Vector3> Mem3DG::Grad_tot_Area(std::ofstream &Gradient_file, bool Save) const
+VertexData<Vector3> MembraneSolver::Grad_tot_Area(std::ofstream &Gradient_file, bool Save) const
 {
   // I want to calculate the gradient of the volume
   VertexData<Vector3> initial_pos(*mesh);
@@ -2484,7 +2484,7 @@ VertexData<Vector3> Mem3DG::Grad_tot_Area(std::ofstream &Gradient_file, bool Sav
   return Finite_grad;
 }
 
-Eigen::Matrix2d Mem3DG::Face_sizing(Face f)
+Eigen::Matrix2d MembraneSolver::Face_sizing(Face f)
 {
   Eigen::Matrix2d Sizing; //({0.0,0.0,0.0,0.0});
   // Eigen::Matrix2d Sizing{{0.0,0.0,0.0,0.0}};
@@ -2586,7 +2586,7 @@ Eigen::Matrix2d Mem3DG::Face_sizing(Face f)
   return Sizing;
 }
 
-FaceData<double> Mem3DG::Face_sizings()
+FaceData<double> MembraneSolver::Face_sizings()
 {
 
   FaceData<double> sizing(*mesh, 0.0);
@@ -2627,7 +2627,7 @@ FaceData<double> Mem3DG::Face_sizings()
   return sizing;
 }
 
-VertexData<double> Mem3DG::Vert_sizing(FaceData<double> Face_sizings)
+VertexData<double> MembraneSolver::Vert_sizing(FaceData<double> Face_sizings)
 {
 
   VertexData<double> sizing(*mesh, 0.0);
@@ -2647,7 +2647,7 @@ VertexData<double> Mem3DG::Vert_sizing(FaceData<double> Face_sizings)
   return sizing;
 }
 
-bool Mem3DG::Area_sanity_check()
+bool MembraneSolver::Area_sanity_check()
 {
   bool all_positive = true;
   for (Vertex v : mesh->vertices())

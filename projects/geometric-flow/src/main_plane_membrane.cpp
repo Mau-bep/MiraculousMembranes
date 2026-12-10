@@ -29,7 +29,7 @@
 #include "imgui.h"
 
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 #include "Beads.h"
 
 
@@ -78,7 +78,7 @@ bool edge_length_adj;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-Mem3DG M3DG;
+MembraneSolver solver;
 Bead Bead_1;
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -264,8 +264,8 @@ int main(int argc, char** argv) {
     double radius=1.0;
     double Interaction_str=0.1;
     Bead_1 = Bead(mesh,geometry,Vector3({2.0,0.0,0.0}),radius,Interaction_str);
-    // M3DG = Mem3DG(mesh,geometry);
-    M3DG = Mem3DG(mesh,geometry,Bead_1);
+    // solver = MembraneSolver(mesh,geometry);
+    solver = MembraneSolver(mesh,geometry,Bead_1);
 
 
 
@@ -389,7 +389,7 @@ int main(int argc, char** argv) {
         Gradient_data.open(filename);
         // std::ofstream o(basic_name+std::to_string(current_t)+".obj");
         Gradient_data<< "Volume grad\n";
-        M3DG.Grad_Vol(Gradient_data,P0,V_bar,true);
+        solver.Grad_Vol(Gradient_data,P0,V_bar,true);
 
         Gradient_data.close();
         double A_bar=4*PI*pow(3*V_bar/(4*PI*nu_evol),2.0/3.0);
@@ -397,7 +397,7 @@ int main(int argc, char** argv) {
         filename = basic_name+"Area_Gradient_evaluation_"+std::to_string(current_t) + ".txt";
         Gradient_data_area.open(filename);
         Gradient_data_area<< "Area grad\n";
-        M3DG.Grad_Area(Gradient_data_area,A_bar,KA,true);
+        solver.Grad_Area(Gradient_data_area,A_bar,KA,true);
 
         Gradient_data_area.close();
 
@@ -405,7 +405,7 @@ int main(int argc, char** argv) {
         Gradient_data_bending.open(filename);
         Gradient_data_bending<< "Bending grad\n";
         double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
-        M3DG.Grad_Bending(Gradient_data_bending,H_bar,KB,true);
+        solver.Grad_Bending(Gradient_data_bending,H_bar,KB,true);
         Gradient_data_bending.close();
 
 
@@ -413,14 +413,14 @@ int main(int argc, char** argv) {
         Gradient_data_bending_norms.open(filename);
         Gradient_data_bending_norms<< "Bending grad norm diff\n";
         // double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
-        M3DG.Grad_Bending_2(Gradient_data_bending_norms,H_bar,KB);
+        solver.Grad_Bending_2(Gradient_data_bending_norms,H_bar,KB);
         Gradient_data_bending_norms.close();
         
         filename = basic_name+"Bead_Gradient_evaluation_"+std::to_string(current_t) + ".txt";
         Gradient_data_bead.open(filename);
         Gradient_data_bead<< "Bead grad\n";
         // double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
-        M3DG.Grad_Bead(Gradient_data_bead,true,false);
+        solver.Grad_Bead(Gradient_data_bead,true,false);
         Gradient_data_bead.close();
 
 
@@ -439,11 +439,11 @@ int main(int argc, char** argv) {
      
     nu_evol= time<50 ? nu_0 + (nu-nu_0)*time/50 : nu; 
     if(with_bead){
-        dt_sim=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_bead_data,Bead_data);
+        dt_sim=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_bead_data,Bead_data);
         
     }
     else{
-    dt_sim=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time);
+    dt_sim=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time);
     }
 
     if(dt_sim==-1)
@@ -464,7 +464,7 @@ int main(int argc, char** argv) {
     // std::ofstream Gradient_data_bending_2(filename);
     // Gradient_data_bending_2<< "Bending gradients per component\n";
     // // double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
-    // M3DG.Bending_test(Gradient_data_bending_2,H_bar,KB);
+    // solver.Bending_test(Gradient_data_bending_2,H_bar,KB);
 
     // Gradient_data_bending_2.close();
 

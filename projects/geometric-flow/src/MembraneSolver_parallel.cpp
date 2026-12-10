@@ -1,5 +1,5 @@
 // Implement member functions for MeanCurvatureFlow class.
-#include "Mem-3dg.h"
+#include "MembraneSolver_parallel.h"
 #include <fstream>
 #include <omp.h>
 
@@ -11,7 +11,7 @@
  * Input: The surface mesh <inputMesh> and geometry <inputGeo>.
  */
 using namespace std;
-Mem3DG::Mem3DG(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo) {
+MembraneSolverParallel::MembraneSolverParallel(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo) {
 
     // Build member variables: mesh, geometry
     mesh = inputMesh;
@@ -19,10 +19,10 @@ Mem3DG::Mem3DG(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo)
     // velocity = VertexData<Vector3>(*mesh,{0,0,0});
     Old_norm2=0;
     Current_norm2=0;
-    H_Vector_0 = VertexData<double>(*mesh,0.0);
-    dH_Vector = VertexData<double> (*mesh,0.0);
-    H_target = VertexData<double> (*mesh,0.0);
+    // H_Vector_0 = VertexData<double>(*mesh,0.0);
+    // dH_Vector = VertexData<double> (*mesh,0.0);
     system_time=0.0;
+    grad_norm=0.0;
 
 }
 
@@ -32,19 +32,19 @@ Mem3DG::Mem3DG(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo)
  * Input: The mass matrix <M> of the mesh, and the timestep <h>.
  * Returns: A sparse matrix representing the mean curvature flow operator.
  */
-VertexData<Vector3> Mem3DG::buildFlowOperator(double h, double V_bar, double nu, double c0,double P0,double KA,double KB, double Kd)  {
+VertexData<Vector3> MembraneSolverParallel::buildFlowOperator(double h, double V_bar, double nu, double c0,double P0,double KA,double KB, double Kd) const {
 
     // Lets get our target area and curvature
     double V=geometry->totalVolume();
     double A_bar=4*PI*pow(3*V_bar/(4*PI*nu),2.0/3.0);
     double H_bar=sqrt(4*PI/A_bar)*c0/2.0; //Coment this with another comment
-    size_t index;
-    for(Vertex v : mesh->vertices()){
-      index=v.getIndex();
-      H_Vector_0[index]=geometry->scalarMeanCurvature(v)/geometry->barycentricDualArea(v);
-      dH_Vector[index]=(H_bar-H_Vector_0[index])/50.0;
-      H_target[index]= (system_time<50? [index]+dH_Vector[index]*system_time: H_bar);
-    }
+    // size_t index;
+    // for(Vertex v : mesh->vertices()){
+    //   index=v.getIndex();
+    //   H_Vector_0[index]=geometry->scalarMeanCurvature(v)/geometry->barycentricDualArea(v);
+    //   dH_Vector[index]=(H_bar-H_Vector_0[index])/50.0;
+
+    // }
 
 
 
@@ -60,24 +60,26 @@ VertexData<Vector3> Mem3DG::buildFlowOperator(double h, double V_bar, double nu,
     // return (SurfaceTension(lambda)+OsmoticPressure(D_P));
 
 
-    return (Bending(H_bar,KB,Kd)+OsmoticPressure(D_P)+SurfaceTension(lambda));
+    return (Bending(H_bar,KB)+OsmoticPressure(D_P)+SurfaceTension(lambda));
     // 
     // +SurfaceTension(lambda)
 }
 
 
-VertexData<Vector3> Mem3DG::OsmoticPressure(double D_P) const {
+VertexData<Vector3> MembraneSolverParallel::OsmoticPressure(double D_P) const {
 
     // You have the face normals
     
-    size_t index;
+    // size_t index;
     Vector3 Normal;
     size_t N_vert=mesh->nVertices();
 
     VertexData<Vector3> Force(*mesh);
-    for(Vertex v : mesh->vertices()) {
-     // do science here
-        index=v.getIndex();
+
+    #pragma omp parallel for private(Normal)
+    // for(Vertex v : mesh->vertices()) {
+      for(size_t index=0;index<N_vert;index++){
+        Vertex v = mesh->vertex(index);
         Normal={0,0,0};
         for(Face f : v.adjacentFaces()) {
             Normal+=geometry->faceArea(f)*geometry->faceNormal(f);
@@ -92,7 +94,7 @@ VertexData<Vector3> Mem3DG::OsmoticPressure(double D_P) const {
 }
 
 
-VertexData<Vector3> Mem3DG::SurfaceTension(double lambda) const {
+VertexData<Vector3> MembraneSolverParallel::SurfaceTension(double lambda) const {
 
     size_t index;
     Vector3 Normal;
@@ -100,18 +102,15 @@ VertexData<Vector3> Mem3DG::SurfaceTension(double lambda) const {
     VertexData<Vector3> Force(*mesh);
     
 
-        
-    for(Vertex v : mesh->vertices()) {
-
-            index=v.getIndex();
-            Normal=geometry->vertexNormalMeanCurvature(v);
-            Force[index]=Normal;
+    #pragma omp parallel for
+    for(size_t index=0;index<N_vert;index++){
+          Vertex v = mesh->vertex(index);
+          Force[index]=2*geometry->vertexNormalMeanCurvature(v);
         }
 
-    // std::cout<< "THe surface tension force in magnitude is: "<< -1*lambda*sqrt(Force.transpose()*Force) <<"\n";
     return -1*lambda*Force;
 }
-Vector3 Mem3DG::computeHalfedgeMeanCurvatureVector(Halfedge he) const {
+Vector3 MembraneSolverParallel::computeHalfedgeMeanCurvatureVector(Halfedge he) const {
    size_t fID = he.face().getIndex();
    size_t fID_he_twin = he.twin().face().getIndex();
    Vector3 areaGrad{0,0,0};
@@ -129,11 +128,11 @@ Vector3 Mem3DG::computeHalfedgeMeanCurvatureVector(Halfedge he) const {
 }
 
 
-Vector3 Mem3DG::computeHalfedgeGaussianCurvatureVector(Halfedge he) const {
+Vector3 MembraneSolverParallel::computeHalfedgeGaussianCurvatureVector(Halfedge he) const {
   Vector3 gaussVec{0, 0, 0};
   if (!he.edge().isBoundary()) {
     // gc::Vector3 eji{} = -vecFromHalfedge(he, *vpg);
-    gaussVec = 0.5 * geometry->dihedralAngle(he)*( -1* geometry->inputVertexPositions[he.next().vertex()]+geometry->inputVertexPositions[he.vertex()] ).unit();
+    gaussVec = 0.5 * geometry->dihedralAngle(he)*( -1* geometry->inputVertexPositions[he.next().vertex()]+geometry->inputVertexPositions[he.vertex()]).unit();
   }
   else{
     std::cout<<"This mean gaussian curvature doesnt work";
@@ -144,31 +143,31 @@ Vector3 Mem3DG::computeHalfedgeGaussianCurvatureVector(Halfedge he) const {
 
 
 
-Vector3 Mem3DG::dihedralAngleGradient(Halfedge he, Vertex v) const {
+Vector3 MembraneSolverParallel::dihedralAngleGradient(Halfedge he, Vertex v) const {
     // std::cout<< he.edge().isBoundary();
 
 
-    double l = geometry->edgeLengths[he.edge()];
-    // double l = 1.0;
+ double l = geometry->edgeLength(he.edge());
+
+
 
     if (he.edge().isBoundary()) {
     return Vector3{0, 0, 0};
-  } else if (he.vertex() == v) {
+  } else if (he.vertex() == v) { //This is only used for the SIJ_1
     return (geometry->cotan(he.next().next()) *
-                geometry->faceNormals[he.face()] +
+                geometry->faceNormal(he.face()) +
             geometry->cotan(he.twin().next()) *
-                geometry->faceNormals[he.twin().face()]) /
-           l;
-  } else if (he.next().vertex() == v) {
+                geometry->faceNormal(he.twin().face())) /l;
+  } else if (he.next().vertex() == v) { //This is for the firt s term
     return (geometry->cotan(he.twin().next().next()) *
-                geometry->faceNormals[he.twin().face()] +
+                geometry->faceNormal(he.twin().face()) +
             geometry->cotan(he.next()) *
-                geometry->faceNormals[he.face()]) /
+                geometry->faceNormal(he.face())) /
            l;
-  } else if (he.next().next().vertex() == v) {
+  } else if (he.next().next().vertex() == v) { //Este ocurre para el segundo termino
     return (-(geometry->cotan(he.next().next()) +
               geometry->cotan(he.next())) *
-            geometry->faceNormals[he.face()]) /
+            geometry->faceNormal(he.face())) /
            l;
   } else {
     // mem3dg_runtime_error("Unexpected combination of halfedge and vertex!");
@@ -179,39 +178,17 @@ std::cout<< "THis is impossible to print\n";
 return Vector3{0, 0, 0};
 }
 
-Vector3 Mem3DG::cornerAngleGradient(Corner c, Vertex v) const {
-  Halfedge he = c.halfedge();
-  Vector3 n = geometry->faceNormals[c.face()];
-  Vector3 ej = geometry->inputVertexPositions[he.next().vertex()] - geometry->inputVertexPositions[he.vertex()];
-
-  Vector3 ei = geometry->inputVertexPositions[he.next().next().vertex()] - geometry->inputVertexPositions[he.next().vertex()];
-
-  Vector3 ek = geometry->inputVertexPositions[he.vertex()] - geometry->inputVertexPositions[he.next().next().vertex()];
-
-
-  if (c.vertex() == v) { // vi
-    Vector3 grad_anglek = -cross(n, ej).normalize() / norm(ej);
-    Vector3 grad_anglej = -cross(n, ek).normalize() / norm(ek);
-    return -(grad_anglek + grad_anglej);
-  } else if (he.next().vertex() == v) { // vk
-    return -cross(n, ej).normalize() / norm(ej);
-  } else if (he.next().next().vertex() == v) { // vj
-    return -cross(n, ek).normalize() / norm(ek);
-  } else {
-    // mem3dg_runtime_error("Unexpected combination of corner and vertex!");
-    std::cout<< "THe corner angle gradient is not working\n";
-    return Vector3{0, 0, 0};
-  }
-}
 
 
 
-VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
+
+
+VertexData<Vector3> MembraneSolverParallel::Bending(double H0,double KB) const {
 
     
     size_t neigh_index;
     size_t N_vert=mesh->nVertices();
-    Vector3 e_ji;
+
     Vector3 Hij;
     Vector3 Kij;
     Vector3 Sij_1;
@@ -221,8 +198,7 @@ VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
     Vector3 F2={0,0,0};
     Vector3 F3={0,0,0};
     Vector3 F4={0,0,0};
-    // Vector3 F5={0,0,0};
-    // Vector3 F6={0,0,0};
+
 
     Vector3 Position_1;
     Vector3 Position_2;
@@ -233,11 +209,12 @@ VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
     VertexData<double> Scalar_MC(*mesh,0.0);
     // Vector<double> Vertex_area(N_vert);
     double factor;
-    size_t index1;
-    // #pragma omp parallel for
-    // for(size_t index1=0;index1<N_vert;index1++){
-    for(Vertex v1 : mesh->vertices()) {
-        // Vertex v1 = mesh->vertex(index1);
+    // omp_set_num_threads(4);  
+    // size_t index1;
+    #pragma omp parallel for
+    for(size_t index1=0;index1<N_vert;index1++){
+    // for(Vertex v1 : mesh->vertices()) {
+        Vertex v1 = mesh->vertex(index1);
         index1=v1.getIndex();
         Scalar_MC[index1]=geometry->scalarMeanCurvature(v1)/geometry->barycentricDualArea(v1);
         // Vertex_area.coeffRef(index)=geometry->barycentricDualArea(v);
@@ -250,12 +227,12 @@ VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
     
     auto start = chrono::steady_clock::now();
 
-    // #pragma omp parallel for private(F1,F2,F3,F4,Position_1,neigh_index,Position_2,e_ji,Kij,factor,Hij,Sij_1,Sij_2)
-    // for(size_t index=0;index<N_vert;index++){
+    #pragma omp parallel for private(F1,F2,F3,F4,Position_1,neigh_index,Position_2,Kij,factor,Hij,Sij_1,Sij_2)
+    for(size_t index=0;index<N_vert;index++){
       //  std::cout << "Thread id: " << omp_get_thread_num() << " loop id: " << index <<  std::endl;
       // std::cout<<index<<"\n";
-    size_t index;
-    for(Vertex v: mesh->vertices()){
+    // size_t index;
+    // for(Vertex v: mesh->vertices()){
         F1={0,0,0};
         F2={0,0,0};
         F3={0,0,0};
@@ -263,7 +240,7 @@ VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
         // F5={0,0,0};
         // F6={0,0,0};
         
-        // Vertex v =mesh->vertex(index);
+        Vertex v =mesh->vertex(index);
         index=v.getIndex();
         Position_1=geometry->inputVertexPositions[v];
         for(Halfedge he: v.outgoingHalfedges()){
@@ -271,10 +248,10 @@ VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
             
             neigh_index=he.tipVertex().getIndex();
             Position_2=geometry->inputVertexPositions[neigh_index];
-            e_ji=Position_1-Position_2;  
+            
             
             Kij=computeHalfedgeGaussianCurvatureVector(he);
-            factor=-1*(Scalar_MC[index]-(system_time<50? H_Vector_0[index]+dH_Vector[index]*system_time: H0))-1*(Scalar_MC[neigh_index]-(system_time<50? H_Vector_0[neigh_index]+dH_Vector[neigh_index]*system_time: H0));
+            factor=-1*(Scalar_MC[index]-H0)-1*(Scalar_MC[neigh_index]-H0);
             F1=F1+factor*Kij;
 
 
@@ -282,7 +259,7 @@ VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
             // Lets try the code one 
             Hij=2*computeHalfedgeMeanCurvatureVector(he);
 
-            factor=(1/3.0)*(Scalar_MC[index]*Scalar_MC[index] -(system_time<50? H_Vector_0[index]+dH_Vector[index]*system_time: H0)*(system_time<50? H_Vector_0[index]+dH_Vector[index]*system_time: H0))+(2.0/3.0)*(Scalar_MC[neigh_index]*Scalar_MC[neigh_index]-(system_time<50? H_Vector_0[neigh_index]+dH_Vector[neigh_index]*system_time: H0)*(system_time<50? H_Vector_0[neigh_index]+dH_Vector[neigh_index]*system_time: H0));
+            factor=(1/3.0)*(Scalar_MC[index]*Scalar_MC[index] -H0*H0)+(2.0/3.0)*(Scalar_MC[neigh_index]*Scalar_MC[neigh_index]-H0*H0);
 
             F2=F2+factor*Hij;
 
@@ -291,19 +268,18 @@ VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
             // THis says the implementation, but uses outgoing edges
             // Sij_1=  0.5*(geometry->cotan(he.next().next())* geometry->faceNormal(he.face()) + geometry->cotan(he.twin()) * geometry->faceNormal(he.twin().face()));
 
-            Sij_1 = geometry->edgeLengths[he.edge()] * dihedralAngleGradient(he,he.vertex());
+            Sij_1 =  geometry->edgeLength(he.edge()) * dihedralAngleGradient(he,he.vertex());
 
 
 
-            factor=-1*(Scalar_MC[index]-(system_time<50? H_Vector_0[index]+dH_Vector[index]*system_time: H0));
-          
+            factor=-1*(Scalar_MC[index]-H0);
             F3=F3+factor*Sij_1;
 
-            Sij_2=(geometry->edgeLengths[he.twin().edge()]*dihedralAngleGradient(he.twin(),he.vertex())+ geometry->edgeLengths[he.next().edge()]*dihedralAngleGradient(he.next(),he.vertex()) + geometry->edgeLengths[he.twin().next().next().edge()]*dihedralAngleGradient(he.twin().next().next(), he.vertex()));
+            Sij_2=(geometry->edgeLength(he.twin().edge())*dihedralAngleGradient(he.twin(),he.vertex())+ geometry->edgeLength(he.next().edge())*dihedralAngleGradient(he.next(),he.vertex()) + geometry->edgeLength(he.twin().next().next().edge())*dihedralAngleGradient(he.twin().next().next(), he.vertex()));
 
 
 
-            factor= -1*(Scalar_MC[neigh_index]-(system_time<50? H_Vector_0[neigh_index]+dH_Vector[neigh_index]*system_time: H0));
+            factor= -1*(Scalar_MC[neigh_index]-H0);
             F4=F4+factor*Sij_2;
 
 
@@ -330,7 +306,7 @@ VertexData<Vector3> Mem3DG::Bending(double H0,double KB, double Kd) const {
 
 // 
 
-double Mem3DG::E_Pressure(double P0,double V, double V_bar) const {
+double MembraneSolverParallel::E_Pressure(double P0,double V, double V_bar) const {
 
 
     // double V = geometry->totalVolume();
@@ -338,7 +314,7 @@ double Mem3DG::E_Pressure(double P0,double V, double V_bar) const {
     return -1*0.5*P0*(V-V_bar);
 }
 
-double Mem3DG::E_Surface(double KA,double A, double A_bar) const {
+double MembraneSolverParallel::E_Surface(double KA,double A, double A_bar) const {
 
 
     // return 0.5*KA*A*A;
@@ -347,17 +323,17 @@ double Mem3DG::E_Surface(double KA,double A, double A_bar) const {
 }
 
 
-double Mem3DG::E_Bending(double H0,double KB) const{
-    size_t index;
+double MembraneSolverParallel::E_Bending(double H0,double KB) const{
+    // size_t index;
     double Eb=0;
     double H;
-    
-    for(Vertex v : mesh->vertices()) {
-        index=v.getIndex();
+    size_t N_vert=mesh->nVertices();
+    #pragma omp parallel for private(H) reduction(+:Eb)
+    for(size_t index=0;index<N_vert;index++){
+    // for(Vertex v : mesh->vertices()) {
+        Vertex v= mesh->vertex(index);
         // Scalar_MC.coeffRef(index)
-
-        
-        H=abs(geometry->scalarMeanCurvature(v)/geometry->barycentricDualArea(v)-(system_time<50? H_Vector_0[index]+dH_Vector[index]*system_time: H0));
+        H=abs(geometry->scalarMeanCurvature(v)/geometry->barycentricDualArea(v)-H0);
         Eb+=KB*H*H*geometry->barycentricDualArea(v);
         
         }   
@@ -375,7 +351,7 @@ Returns:
 
 
 */
-double Mem3DG::Backtracking(VertexData<Vector3> Force,double D_P,double V_bar,double A_bar,double KA,double KB,double H_bar) const {
+double MembraneSolverParallel::Backtracking(VertexData<Vector3> Force,double D_P,double V_bar,double A_bar,double KA,double KB,double H_bar) {
 double c1=5e-4;
 double rho=0.7;
 double alpha=1e-3;
@@ -391,15 +367,19 @@ VertexData<Vector3> initial_pos(*mesh);
 initial_pos= geometry->inputVertexPositions;
 // Zeroth iteration
 double Projection=0;
-
+size_t N_vert=mesh->nVertices();
 
 geometry->inputVertexPositions+=alpha * Force;
 // std::cout<< geometry->inputVertexPositions[0]<<"and the other "<< initial_pos[0]<<"\n";
 
-for(Vertex v : mesh->vertices()) {
+#pragma omp parallel for reduction(+:Projection)
+for(size_t index=0;index<N_vert;index++){
+  Vertex v = mesh->vertex(index);
+// for(Vertex v : mesh->vertices()) {
   Projection+=Force[v.getIndex()].norm2();
   } 
 
+grad_norm=Projection;
 geometry->refreshQuantities();
 
 A=geometry->totalArea();
@@ -445,11 +425,17 @@ if(std::isnan(E_Ben)){
 
 
   alpha*=rho;
-  if(alpha<1e-10){
+  if(alpha<1e-7){
+    std::cout<<"THe timestep got small so the simulation will end \n";
     alpha=-1.0;
     break;
   }
-  for(Vertex vi : mesh->vertices()){
+
+
+  #pragma omp parallel for 
+  for(size_t index2=0; index2<N_vert;index2++){
+  // for(Vertex vi : mesh->vertices()){
+    Vertex vi= mesh->vertex(index2);
     geometry->inputVertexPositions[vi.getIndex()]= initial_pos[vi.getIndex()]+alpha*Force[vi.getIndex()];
   }
 
@@ -458,11 +444,11 @@ if(std::isnan(E_Ben)){
   
   A=geometry->totalArea();
   V=geometry->totalVolume();
-  E_Vol=abs(E_Pressure(D_P,V,V_bar));
-  E_Sur=abs(E_Surface(KA,A,A_bar));
+  E_Vol=E_Pressure(D_P,V,V_bar);
+  E_Sur=E_Surface(KA,A,A_bar);
   E_Ben=E_Bending(H_bar,KB);
   NewE=E_Vol+E_Sur+E_Ben;
-  std::cout<<"Alpha is "<< alpha<<"and the new energy is"<< NewE << "\n";
+  // std::cout<<"Alpha is "<< alpha<<"and the new energy is"<< NewE << "\n";
   
   // std::cout<<"THe energy changed to"<<NewE<<"\n";
   
@@ -487,7 +473,7 @@ return alpha;
  * Input: The timestep <h>.
  * Returns:
  */
-double Mem3DG::integrate(double h, double V_bar, double nu, double c0,double P0,double KA,double KB, double Kd,std::ofstream& Sim_data, double time ) {
+double MembraneSolverParallel::integrate(double h, double V_bar, double nu, double c0,double P0,double KA,double KB, double Kd,std::ofstream& Sim_data, double time ) {
 
 
 
@@ -533,7 +519,7 @@ double Mem3DG::integrate(double h, double V_bar, double nu, double c0,double P0,
     double A = geometry->totalArea();
     double A_bar=4*PI*pow(3*V_bar/(4*PI*nu),2.0/3.0);
     double H_bar=sqrt(4*PI/A_bar)*c0/2.0; //Coment this with another comment
-    double D_P=-1*P0*(V-V_bar);
+    double D_P=-1*P0*(V-V_bar)/V_bar/V_bar;
     double lambda=KA*(A-A_bar )/A_bar;    
 
     // lambda=KA;
@@ -545,16 +531,21 @@ double Mem3DG::integrate(double h, double V_bar, double nu, double c0,double P0,
     double E_Ben=E_Bending(H_bar,KB);
     double backtrackstep;
 
-    Sim_data << V_bar<<" "<< A_bar<<" "<< time <<" "<< V<<" " << A<<" " << E_Vol << " " << E_Sur << " " << E_Ben << " "<<"\n";
-
-    
     
     backtrackstep=Backtracking(Force,D_P,V_bar,A_bar,KA,KB,H_bar);
     
+    Sim_data << V_bar<<" "<< A_bar<<" "<< time <<" "<< V<<" " << A<<" " << E_Vol << " " << E_Sur << " " << E_Ben << " "<<grad_norm<<" \n";
+
+    
+
     system_time+=backtrackstep;
     
-    for (Vertex v : mesh->vertices()) {
-        vindex=v.getIndex();
+    #pragma omp parallel for private(Update)
+    for(size_t vindex=0;vindex<Nvert;vindex++){
+
+    // for (Vertex v : mesh->vertices()) {
+        // vindex=v.getIndex();
+        Vertex v=mesh->vertex(vindex);
 
         // Update= { Total_force[vindex],Total_force[vindex+Nvert],Total_force[vindex+2*Nvert]  };
         // Update=h*Force[vindex];

@@ -5,7 +5,7 @@
 #include "geometrycentral/surface/manifold_surface_mesh.h"
 #include "geometrycentral/surface/vertex_position_geometry.h"
 #include "Beads.h"
-// #include "Mem-3dg.h"
+// #include "MembraneSolver.h"
 
 using namespace geometrycentral;
 using namespace geometrycentral::surface;

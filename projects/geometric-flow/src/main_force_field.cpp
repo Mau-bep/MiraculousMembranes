@@ -34,7 +34,7 @@
 #include "imgui.h"
 
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 #include "Beads.h"
 
 
@@ -96,7 +96,7 @@ VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
 
-Mem3DG M3DG;
+MembraneSolver solver;
 
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -510,8 +510,8 @@ int main(int argc, char** argv) {
     // Bead_1.rc=radius*2.0;
 
 
-    M3DG = Mem3DG(mesh,geometry);
-    // M3DG.Add_bead(&Bead_1);
+    solver = MembraneSolver(mesh,geometry);
+    // solver.Add_bead(&Bead_1);
     
     std::stringstream nustream;
     std::stringstream c0stream;
@@ -621,9 +621,9 @@ int main(int argc, char** argv) {
             // if( current_t>1300 ){
             //     arcsim::save_obj(Cloth_1.mesh, basic_name + "Debugging_after.obj" );
             // }
-            // Bead_1 = M3DG.Bead_1;
-            // small_Ts = M3DG.small_TS;
-            sys_time = M3DG.system_time;
+            // Bead_1 = solver.Bead_1;
+            // small_Ts = solver.small_TS;
+            sys_time = solver.system_time;
 
             delete mesh;
             delete geometry;
@@ -639,9 +639,9 @@ int main(int argc, char** argv) {
             
             end_time_control=chrono::steady_clock::now();
             remeshing_elapsed_time+=chrono::duration_cast<chrono::milliseconds>(end_time_control-start_time_control).count();
-            M3DG= Mem3DG(mesh,geometry);
-            M3DG.small_TS = small_Ts;
-            M3DG.system_time = sys_time;
+            solver= MembraneSolver(mesh,geometry);
+            solver.small_TS = small_Ts;
+            solver.system_time = sys_time;
         }
         else{
 
@@ -732,13 +732,13 @@ int main(int argc, char** argv) {
             // polyscope::screenshot(basic_name+std::to_string(current_t)+".jpg",true);
    
             start = chrono::steady_clock::now();
-            if(M3DG.small_TS){
+            if(solver.small_TS){
                 break;
             }
     
 
         }
-        // std::cout<<"Redeclaring M3DG\n";
+        // std::cout<<"Redeclaring solver\n";
         // std::cout<<"Bead_1 position changed? "<< Bead_1.Pos << " \n";
         
         // std::cout<<"1\n";
@@ -749,7 +749,7 @@ int main(int argc, char** argv) {
         // std::cout<<"3\n";
         // std::cout<<"Integrating\n";
         
-        dt_sim=M3DG.integrate_field(TS, V_bar, nu_evol, P0, KA, KB, Slope, x0 , Sim_data, time,Save_output_data);
+        dt_sim=solver.integrate_field(TS, V_bar, nu_evol, P0, KA, KB, Slope, x0 , Sim_data, time,Save_output_data);
         // Bead_data.close();
         // std::cout<<"Current t is"<< current_t <<"\n";
         Sim_data.close();

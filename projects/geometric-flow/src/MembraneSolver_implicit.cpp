@@ -1,5 +1,5 @@
-// Implement member functions for IMem3DG class.
-#include "Mem-3dg_implicit.h"
+// Implement member functions for MembraneSolverImplicit class.
+#include "MembraneSolver_implicit.h"
 #include "Beads.h"
 #include <fstream>
 #include <chrono>
@@ -10,7 +10,7 @@
  */
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
-IMem3DG::IMem3DG(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo) {
+MembraneSolverImplicit::MembraneSolverImplicit(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo) {
 
     // Build member variables: mesh, geometry
     mesh = inputMesh;
@@ -25,7 +25,7 @@ IMem3DG::IMem3DG(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGe
  * Input: The mass matrix <M> of the mesh, and the timestep <h>.
  * Returns: A sparse matrix representing the mean curvature flow operator.
  */
-SparseMatrix<double> IMem3DG::buildFlowOperator(const SparseMatrix<double>& M, double h,double nu,double V_bar,double P0, double KA,double KB) const {
+SparseMatrix<double> MembraneSolverImplicit::buildFlowOperator(const SparseMatrix<double>& M, double h,double nu,double V_bar,double P0, double KA,double KB) const {
 
     // VertexData<double> Scalar_MC(*mesh,0.0);
     size_t index;
@@ -81,7 +81,7 @@ SparseMatrix<double> IMem3DG::buildFlowOperator(const SparseMatrix<double>& M, d
  * Input: The timestep <h>.
  * Returns:
  */
-void IMem3DG::integrate(double h,double nu,double V_bar,double P0, double KA,double KB) {
+void MembraneSolverImplicit::integrate(double h,double nu,double V_bar,double P0, double KA,double KB) {
 
     // TODO
     // Note: Geometry Central has linear solvers: https://geometry-central.net/numerical/linear_solvers/
@@ -175,7 +175,7 @@ void IMem3DG::integrate(double h,double nu,double V_bar,double P0, double KA,dou
 // We will add the Energy Gradient here 
 
 
-Vector3 IMem3DG::computeHalfedgeMeanCurvatureVector(Halfedge he) const {
+Vector3 MembraneSolverImplicit::computeHalfedgeMeanCurvatureVector(Halfedge he) const {
    size_t fID = he.face().getIndex();
    size_t fID_he_twin = he.twin().face().getIndex();
    Vector3 areaGrad{0,0,0};
@@ -194,7 +194,7 @@ Vector3 IMem3DG::computeHalfedgeMeanCurvatureVector(Halfedge he) const {
 
 
 
-Vector3 IMem3DG::computeHalfedgeGaussianCurvatureVector(Halfedge he) const {
+Vector3 MembraneSolverImplicit::computeHalfedgeGaussianCurvatureVector(Halfedge he) const {
   Vector3 gaussVec{0, 0, 0};
   if (!he.edge().isBoundary()) {
     // gc::Vector3 eji{} = -vecFromHalfedge(he, *vpg);
@@ -210,7 +210,7 @@ Vector3 IMem3DG::computeHalfedgeGaussianCurvatureVector(Halfedge he) const {
 }
 
 
-Vector3 IMem3DG::dihedralAngleGradient(Halfedge he, Vertex v) const {
+Vector3 MembraneSolverImplicit::dihedralAngleGradient(Halfedge he, Vertex v) const {
     // std::cout<< he.edge().isBoundary();
 
 
@@ -246,7 +246,7 @@ return Vector3{0, 0, 0};
 }
 
 
-VertexData<Vector3> IMem3DG::Bending(double H0) const {
+VertexData<Vector3> MembraneSolverImplicit::Bending(double H0) const {
 
     
     size_t neigh_index;
@@ -355,7 +355,7 @@ VertexData<Vector3> IMem3DG::Bending(double H0) const {
 }
 
 
-VertexData<Vector3> IMem3DG::SurfaceGrad() const {
+VertexData<Vector3> MembraneSolverImplicit::SurfaceGrad() const {
 
     size_t index;
     Vector3 Normal;
@@ -375,7 +375,7 @@ VertexData<Vector3> IMem3DG::SurfaceGrad() const {
     return Force;
 }
 
-VertexData<Vector3> IMem3DG::OsmoticPressure() const {
+VertexData<Vector3> MembraneSolverImplicit::OsmoticPressure() const {
 
     // You have the face normals
     
@@ -403,7 +403,7 @@ VertexData<Vector3> IMem3DG::OsmoticPressure() const {
 
 
 
-VertexData<Vector3> IMem3DG::Sobolev_operator() const {
+VertexData<Vector3> MembraneSolverImplicit::Sobolev_operator() const {
 
 
     // Ok so i have the gradient i want to calculate
@@ -573,7 +573,7 @@ VertexData<Vector3> IMem3DG::Sobolev_operator() const {
 
 }
 
-double IMem3DG::E_Bending(double H0,double KB) const{
+double MembraneSolverImplicit::E_Bending(double H0,double KB) const{
     size_t index;
     double Eb=0;
     double H;
@@ -600,7 +600,7 @@ double IMem3DG::E_Bending(double H0,double KB) const{
     return Eb;
 }
 
-double IMem3DG::Backtracking(VertexData<Vector3> Force, double h ) {
+double MembraneSolverImplicit::Backtracking(VertexData<Vector3> Force, double h ) {
 
     double ts = h;
 
@@ -674,7 +674,7 @@ double IMem3DG::Backtracking(VertexData<Vector3> Force, double h ) {
 }
 
 
-double IMem3DG::integrate_Sob(double h,double Kb, std::ofstream& Sim_data,bool Save_output_data){
+double MembraneSolverImplicit::integrate_Sob(double h,double Kb, std::ofstream& Sim_data,bool Save_output_data){
 
     // geometry->normalize(Vector3({0.0,0.0,0.0}),false);
     // geometry->refreshQuantities();

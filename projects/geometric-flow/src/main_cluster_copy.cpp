@@ -26,7 +26,7 @@
 #include "args/args.hxx"
 #include "imgui.h"
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
@@ -71,7 +71,7 @@ bool Save = false;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-Mem3DG M3DG;
+MembraneSolver solver;
 
 void showSelected()
 {
@@ -256,8 +256,8 @@ int main(int argc, char **argv)
     ORIG_VPOS = geometry->inputVertexPositions;
     CoM = geometry->centerOfMass();
 
-    M3DG = Mem3DG(mesh, geometry);
-    M3DG.pulling = false;
+    solver = MembraneSolver(mesh, geometry);
+    solver.pulling = false;
 
     std::string filename = basic_name + "Output_data.txt";
 
@@ -347,7 +347,7 @@ int main(int argc, char **argv)
             }
 
             // std::cout<< "The spontaneous curvature is " << H0<< "\n";
-            std::cout << "The system time is " << M3DG.system_time << "\n";
+            std::cout << "The system time is " << solver.system_time << "\n";
 
             std::cout << "A thousand iterations took " << chrono::duration_cast<chrono::milliseconds>(end - start).count() << " miliseconds\n\n\n";
 
@@ -373,7 +373,7 @@ int main(int argc, char **argv)
             KB_evol = 0.1;
         }
         // KB_evol=KB;
-        dt_sim = M3DG.integrate(TS, V_bar, nu_evol, c0, P0, KA, KB_evol, Kd, Sim_data, time, Save);
+        dt_sim = solver.integrate(TS, V_bar, nu_evol, c0, P0, KA, KB_evol, Kd, Sim_data, time, Save);
         if (Save == true)
         {
             Save = false;

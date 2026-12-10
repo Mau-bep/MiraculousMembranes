@@ -27,7 +27,7 @@
 #include "args/args.hxx"
 #include "imgui.h"
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 #include "Beads.h"
 #include "Energy_Handler.h"
 #include "math.h"
@@ -72,7 +72,7 @@ bool edge_length_adj;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-Mem3DG M3DG;
+MembraneSolver solver;
 Bead Bead_1;
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -1652,12 +1652,12 @@ int main(int argc, char **argv)
     Sim_handler.Add_Bead(&Bead_1);
     Sim_handler.boundary = false;
 
-    M3DG.mesh = mesh;
-    M3DG.geometry = geometry;
-    M3DG.Add_bead(&Bead_1);
+    solver.mesh = mesh;
+    solver.geometry = geometry;
+    solver.Add_bead(&Bead_1);
     Sim_handler.mesh = mesh;
     Sim_handler.geometry = geometry;
-    M3DG.Sim_handler = &Sim_handler;
+    solver.Sim_handler = &Sim_handler;
 
     std::ofstream Some_ofstream;
     std::vector<std::string> Constraints(0);
@@ -1668,7 +1668,7 @@ int main(int argc, char **argv)
     Sim_handler.Trgt_vol = geometry->totalVolume();
 
     Sim_handler.Constraints = Constraints;
-    double step = M3DG.integrate_Newton(Some_ofstream, 0.0, Energies, false, Constraints, std::vector<std::string>{"Files"});
+    double step = solver.integrate_Newton(Some_ofstream, 0.0, Energies, false, Constraints, std::vector<std::string>{"Files"});
     std::cout << "Took a step of " << step << " wow";
     return 0; // Finishhh
 
@@ -1908,14 +1908,14 @@ int main(int argc, char **argv)
     // Energies.push_back()
     std::string Integration = "Newton";
 
-    M3DG = Mem3DG(mesh, geometry);
+    solver = MembraneSolver(mesh, geometry);
     Sim_handler = E_Handler(mesh, geometry, Energies, Energy_constants);
     Sim_handler.Lagrange_mult = Lagrange_mults;
     Sim_handler.Constraints = Constraints;
 
-    M3DG.Sim_handler = &Sim_handler;
-    M3DG.recentering = false;
-    M3DG.boundary = false;
+    solver.Sim_handler = &Sim_handler;
+    solver.recentering = false;
+    solver.boundary = false;
     // std::ofstream Some_ofstream;
 
     std::cout << "\t \t The volume is " << geometry->totalVolume() << " \n";
@@ -1952,8 +1952,8 @@ int main(int argc, char **argv)
 
     for (size_t step = 1; step < 20; step++)
     {
-        // M3DG.integrate(Some_ofstream,0.0,Energies,false);
-        M3DG.integrate_Newton(Some_ofstream, 0.0, Energies, false, Constraints, Constraints);
+        // solver.integrate(Some_ofstream,0.0,Energies,false);
+        solver.integrate_Newton(Some_ofstream, 0.0, Energies, false, Constraints, Constraints);
         std::cout << "THe area is " << geometry->totalArea() << " and the volume is  " << geometry->totalVolume() << "\n";
         if (false) // remeshing stays off, as before
         {

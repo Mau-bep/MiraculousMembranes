@@ -39,7 +39,7 @@
 #include "imgui.h"
 
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 #include "Beads.h"
 
 
@@ -90,7 +90,7 @@ bool edge_length_adj;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-Mem3DG M3DG;
+MembraneSolver solver;
 Bead Bead_1;
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};

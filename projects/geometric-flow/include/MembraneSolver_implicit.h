@@ -6,7 +6,7 @@
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
 
-class IMem3DG {
+class MembraneSolverImplicit {
 
   public:
     ManifoldSurfaceMesh* mesh;
@@ -14,8 +14,8 @@ class IMem3DG {
     
     size_t index;
     // constructors
-    IMem3DG() {};
-    IMem3DG(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo);
+    MembraneSolverImplicit() {};
+    MembraneSolverImplicit(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo);
 
     virtual SparseMatrix<double> buildFlowOperator(const SparseMatrix<double>& M,double h,double nu,double V_bar,double P0, double KA,double KB) const;
 

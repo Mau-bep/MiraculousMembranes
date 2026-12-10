@@ -37,7 +37,7 @@ struct LbfgsOptions
   bool scaling = true;
 };
 
-class Mem3DG
+class MembraneSolver
 {
 
 public:
@@ -137,18 +137,18 @@ public:
   bool Turn_normal_iter = false;
 
   // constructors
-  Mem3DG() {};
-  Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo);
-  Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo, Bead input_Bead);
-  Mem3DG(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo, bool test);
+  MembraneSolver() {};
+  MembraneSolver(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo);
+  MembraneSolver(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo, Bead input_Bead);
+  MembraneSolver(ManifoldSurfaceMesh *inputMesh, VertexPositionGeometry *inputGeo, bool test);
 
   // Rule of five: declare destructor and disable copying to avoid
   // accidental shallow copies of raw pointers held by this class.
-  ~Mem3DG();
-  Mem3DG(const Mem3DG &) = delete;
-  Mem3DG &operator=(const Mem3DG &) = delete;
-  Mem3DG(Mem3DG &&) = default;
-  Mem3DG &operator=(Mem3DG &&) = default;
+  ~MembraneSolver();
+  MembraneSolver(const MembraneSolver &) = delete;
+  MembraneSolver &operator=(const MembraneSolver &) = delete;
+  MembraneSolver(MembraneSolver &&) = default;
+  MembraneSolver &operator=(MembraneSolver &&) = default;
 
   void Add_bead(Bead *bead);
 

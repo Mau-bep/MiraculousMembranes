@@ -26,7 +26,7 @@
 #include "args/args.hxx"
 #include "imgui.h"
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
@@ -71,7 +71,7 @@ bool Save = false;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-Mem3DG M3DG;
+MembraneSolver solver;
 
 void showSelected()
 {
@@ -257,9 +257,9 @@ int main(int argc, char **argv)
     ORIG_VPOS = geometry->inputVertexPositions;
     CoM = geometry->centerOfMass();
 
-    M3DG = Mem3DG(mesh, geometry);
-    M3DG.pulling = false;
-    M3DG.Area_evol_steps = Area_evol_steps;
+    solver = MembraneSolver(mesh, geometry);
+    solver.pulling = false;
+    solver.Area_evol_steps = Area_evol_steps;
     std::string filename = basic_name + "Output_data.txt";
 
     std::ofstream Sim_data;
@@ -349,7 +349,7 @@ int main(int argc, char **argv)
             }
 
             // std::cout<< "The spontaneous curvature is " << H0<< "\n";
-            std::cout << "The system time is " << M3DG.system_time << "\n";
+            std::cout << "The system time is " << solver.system_time << "\n";
             std::cout << " THe simulation time is " << time << "\n";
 
             std::cout << "A thousand iterations took " << chrono::duration_cast<chrono::milliseconds>(end - start).count() << " miliseconds\n\n\n";
@@ -366,8 +366,8 @@ int main(int argc, char **argv)
         // and the idea is that i can only add a certain percent of area , i think linearly is the best
         // I think a 1% pertime step should be alright
 
-        dt_sim = M3DG.integrate(TS, V_bar, P0, KA, Sim_data, time, Save);
-        // dt_sim=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB_evol,Kd,Sim_data,time,Save);
+        dt_sim = solver.integrate(TS, V_bar, P0, KA, Sim_data, time, Save);
+        // dt_sim=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB_evol,Kd,Sim_data,time,Save);
         if (Save == true)
         {
             Save = false;

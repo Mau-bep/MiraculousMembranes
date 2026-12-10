@@ -424,10 +424,10 @@ SimConfig load_config(const std::string &path, bool resolve_subfolder)
         throw std::runtime_error("Input file: line_search_warm_start must not be negative");
     // "line_search_skip_bead_rejected": true (default) skips the energy of
     // line-search trials the bead displacement test rejects anyway
-    // (Mem3DG::skip_bead_rejected); false computes it as before
+    // (MembraneSolver::skip_bead_rejected); false computes it as before
     cfg.skip_bead_rejected = data.value("line_search_skip_bead_rejected", true);
     // "line_search_bead_test": "displacement" (default) or "force", the original
-    // test (Mem3DG::bead_test_displacement)
+    // test (MembraneSolver::bead_test_displacement)
     {
         const std::string t = data.value("line_search_bead_test", std::string("displacement"));
         if (t != "force" && t != "displacement")
@@ -483,7 +483,7 @@ SimConfig load_config(const std::string &path, bool resolve_subfolder)
     // "lbfgs": {"y": "force" | "gradient", "consistent_window": bool,
     //           "armijo": "norm" | "gradient", "scaling": bool}. Defaults gradient /
     // true / gradient / true; "force" / false / "norm" / false is the original
-    // behaviour (LbfgsOptions in Mem-3dg.h)
+    // behaviour (LbfgsOptions in MembraneSolver.h)
     if (data.contains("lbfgs"))
     {
         const json &l = data["lbfgs"];
@@ -676,7 +676,7 @@ Simulation::~Simulation()
 void Simulation::reset()
 {
     // Everything holding MeshData must go before the mesh itself
-    M3DG = Mem3DG();
+    solver = MembraneSolver();
     Sim_handler = E_Handler();
     Options = RemeshOptions();
     Beads.clear();
@@ -714,9 +714,9 @@ MeshSnapshot take_snapshot(const Simulation &sim)
     s.previous_grad = carry(sim.Sim_handler.Previous_grad, sim.mesh, m);
     s.current_grad = carry(sim.Sim_handler.Current_grad, sim.mesh, m);
     s.face_reference = carry(sim.Sim_handler.Face_reference, sim.mesh, m);
-    s.H_vector_0 = carry(sim.M3DG.H_Vector_0, sim.mesh, m);
-    s.dH_vector = carry(sim.M3DG.dH_Vector, sim.mesh, m);
-    s.integrator_no_remesh_v = carry(sim.M3DG.No_remesh_list_v, sim.mesh, m);
+    s.H_vector_0 = carry(sim.solver.H_Vector_0, sim.mesh, m);
+    s.dH_vector = carry(sim.solver.dH_Vector, sim.mesh, m);
+    s.integrator_no_remesh_v = carry(sim.solver.No_remesh_list_v, sim.mesh, m);
     s.options_no_remesh_v = carry(sim.Options.No_remesh_list_v, sim.mesh, m);
     s.options_no_remesh = carry(sim.Options.No_remesh_list, sim.mesh, m);
     for (const Bead &bead : sim.Beads)
@@ -731,8 +731,8 @@ void restore_snapshot(Simulation &sim, MeshSnapshot &snap)
     sim.mesh = snap.mesh.release();
     sim.geometry = snap.geometry.release();
 
-    sim.M3DG.mesh = sim.mesh;
-    sim.M3DG.geometry = sim.geometry;
+    sim.solver.mesh = sim.mesh;
+    sim.solver.geometry = sim.geometry;
     sim.Sim_handler.mesh = sim.mesh;
     sim.Sim_handler.geometry = sim.geometry;
     for (size_t i = 0; i < sim.Beads.size(); i++)
@@ -750,9 +750,9 @@ void restore_snapshot(Simulation &sim, MeshSnapshot &snap)
     sim.Sim_handler.Current_grad = std::move(snap.current_grad);
     sim.Sim_handler.Face_reference = std::move(snap.face_reference);
     sim.Sim_handler.Vertex_normals = VertexData<Vector3>(*sim.mesh);
-    sim.M3DG.H_Vector_0 = std::move(snap.H_vector_0);
-    sim.M3DG.dH_Vector = std::move(snap.dH_vector);
-    sim.M3DG.No_remesh_list_v = std::move(snap.integrator_no_remesh_v);
+    sim.solver.H_Vector_0 = std::move(snap.H_vector_0);
+    sim.solver.dH_Vector = std::move(snap.dH_vector);
+    sim.solver.No_remesh_list_v = std::move(snap.integrator_no_remesh_v);
     sim.Options.No_remesh_list_v = std::move(snap.options_no_remesh_v);
     sim.Options.No_remesh_list = std::move(snap.options_no_remesh);
 
@@ -1089,36 +1089,36 @@ void build_simulation(const SimConfig &cfg, Simulation &sim, const std::string &
 
     setup_beads(sim);
 
-    Mem3DG &M3DG = sim.M3DG;
+    MembraneSolver &solver = sim.solver;
     E_Handler &Sim_handler = sim.Sim_handler;
-    M3DG = Mem3DG(sim.mesh, sim.geometry);
+    solver = MembraneSolver(sim.mesh, sim.geometry);
     Sim_handler = E_Handler(sim.mesh, sim.geometry, sim.Energies, sim.Energy_constants);
     Sim_handler.Trgt_vol = sim.V_bar;
     Sim_handler.Trgt_area = sim.A_bar;
-    M3DG.recentering = cfg.recentering;
-    M3DG.boundary = cfg.boundary;
+    solver.recentering = cfg.recentering;
+    solver.boundary = cfg.boundary;
     Sim_handler.boundary = cfg.boundary;
     Sim_handler.energy_memo_mode = cfg.energy_memo_mode;
     for (Bead &bead : sim.Beads)
     {
-        M3DG.Add_bead(&bead);
+        solver.Add_bead(&bead);
         Sim_handler.Add_Bead(&bead);
     }
-    M3DG.Sim_handler = &Sim_handler;
+    solver.Sim_handler = &Sim_handler;
 
-    M3DG.Field = cfg.has_field ? cfg.field : "None";
-    M3DG.Field_vals = cfg.field_vals;
-    M3DG.backtrack = cfg.backtrack;
+    solver.Field = cfg.has_field ? cfg.field : "None";
+    solver.Field_vals = cfg.field_vals;
+    solver.backtrack = cfg.backtrack;
     if (cfg.has_backtrack)
-        M3DG.timestep = cfg.timestep;
+        solver.timestep = cfg.timestep;
     if (cfg.has_momentum)
-        M3DG.momentum = cfg.momentum;
-    M3DG.m = cfg.bfgs_saved_states;
-    M3DG.lbfgs = cfg.lbfgs;
-    M3DG.warm_start_factor = cfg.warm_start_factor;
-    M3DG.skip_bead_rejected = cfg.skip_bead_rejected;
-    M3DG.bead_test_displacement = cfg.bead_test_displacement;
-    M3DG.bead_step = cfg.bead_step;
+        solver.momentum = cfg.momentum;
+    solver.m = cfg.bfgs_saved_states;
+    solver.lbfgs = cfg.lbfgs;
+    solver.warm_start_factor = cfg.warm_start_factor;
+    solver.skip_bead_rejected = cfg.skip_bead_rejected;
+    solver.bead_test_displacement = cfg.bead_test_displacement;
+    solver.bead_step = cfg.bead_step;
 
     if (cfg.remesher.present)
     {
@@ -1202,8 +1202,8 @@ std::string build_descriptive_name(const Simulation &sim)
 
     if (sim.cfg.has_field)
     {
-        Directory += sim.M3DG.Field + "_";
-        for (double v : sim.M3DG.Field_vals)
+        Directory += sim.solver.Field + "_";
+        for (double v : sim.solver.Field_vals)
             Directory += fixed4(v) + "_";
     }
 

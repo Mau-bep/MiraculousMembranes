@@ -35,7 +35,7 @@
 #include "imgui.h"
 
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 #include "Beads.h"
 #include "Energy_Handler.h"
 #include "math.h"
@@ -124,7 +124,7 @@ VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
 
-Mem3DG M3DG;
+MembraneSolver solver;
 E_Handler Sim_handler;
 Bead Bead_1;
 Bead Bead_2;
@@ -812,30 +812,30 @@ int main(int argc, char** argv) {
 
     // Lets define our integrator and all its values
 
-    M3DG = Mem3DG(mesh,geometry);
+    solver = MembraneSolver(mesh,geometry);
     Sim_handler = E_Handler(mesh,geometry,Energies, Energy_constants);
     
-    M3DG.recentering = Data["recentering"];
-    M3DG.boundary = Data["boundary"];
+    solver.recentering = Data["recentering"];
+    solver.boundary = Data["boundary"];
     Sim_handler.boundary = Data["boundary"];
 
     for( size_t i = 0 ; i < Beads.size() ; i++) {
-        M3DG.Add_bead(&Beads[i]);
+        solver.Add_bead(&Beads[i]);
         Sim_handler.Add_Bead(&Beads[i]);
     }
     
-    M3DG.Sim_handler = &Sim_handler;
+    solver.Sim_handler = &Sim_handler;
 
     if(Data.contains("Field")){
-        M3DG.Field = Data["Field"];
-        M3DG.Field_vals = Data["Field_vals"].get<std::vector<double>>();
-        std::cout<<"The field is " << M3DG.Field << " and the values are ";
-        for(size_t i = 0; i < M3DG.Field_vals.size(); i++) std::cout<< M3DG.Field_vals[i] << " ";
+        solver.Field = Data["Field"];
+        solver.Field_vals = Data["Field_vals"].get<std::vector<double>>();
+        std::cout<<"The field is " << solver.Field << " and the values are ";
+        for(size_t i = 0; i < solver.Field_vals.size(); i++) std::cout<< solver.Field_vals[i] << " ";
         std::cout<<"\n";
 
     }
     else{
-        M3DG.Field = "None";
+        solver.Field = "None";
     }
     
  
@@ -909,8 +909,8 @@ int main(int argc, char** argv) {
     avg_dih =0.0;
 
     
-    FaceData<double> F_sizings = M3DG.Face_sizings();
-    VertexData<double> Sizings = M3DG.Vert_sizing(F_sizings);
+    FaceData<double> F_sizings = solver.Face_sizings();
+    VertexData<double> Sizings = solver.Vert_sizing(F_sizings);
     double max_sizing = 0.0;
     double min_sizing = 1e4;
     double sizing;
@@ -949,8 +949,8 @@ int main(int argc, char** argv) {
     mesh = mesh_uptr.release();
     geometry = geometry_uptr.release();
 
-    M3DG.mesh = mesh;
-    M3DG.geometry = geometry;
+    solver.mesh = mesh;
+    solver.geometry = geometry;
     Sim_handler.mesh = mesh;
     Sim_handler.geometry = geometry;
     // How do beads know?
@@ -1013,10 +1013,10 @@ int main(int argc, char** argv) {
 
     if(Data.contains("Field")){
         
-        Directory = Directory + M3DG.Field + "_";
-        for(size_t i = 0; i < M3DG.Field_vals.size(); i++){
+        Directory = Directory + solver.Field + "_";
+        for(size_t i = 0; i < solver.Field_vals.size(); i++){
             stream.str(std::string());
-            stream << std::fixed << std::setprecision(4) << M3DG.Field_vals[i];
+            stream << std::fixed << std::setprecision(4) << solver.Field_vals[i];
             Directory = Directory + stream.str() + "_";
         }
     }
@@ -1186,7 +1186,7 @@ int main(int argc, char** argv) {
 
 
     // Save_mesh(basic_name,111);
-    // M3DG.Smooth_vertices();
+    // solver.Smooth_vertices();
     // geometry->refreshQuantities()
     // Save_mesh(basic_name,112);
 
@@ -1289,7 +1289,7 @@ int main(int argc, char** argv) {
             double avg_dih2;
             double max_dih2 = 0.0;
             double min_dih2 = 1e2;
-            // M3DG.Smooth_vertices();
+            // solver.Smooth_vertices();
             // avg_dih2 = 0.0;
             // avg_dih1 = 0.0;
 
@@ -1339,8 +1339,8 @@ int main(int argc, char** argv) {
    
             }
    
-            small_Ts = M3DG.small_TS;
-            sys_time = M3DG.system_time;
+            small_Ts = solver.small_TS;
+            sys_time = solver.system_time;
 
             delete mesh;
             delete geometry;
@@ -1351,8 +1351,8 @@ int main(int argc, char** argv) {
             mesh = mesh_uptr.release();
             geometry = geometry_uptr.release();
             
-            M3DG.mesh = mesh;
-            M3DG.geometry = geometry;
+            solver.mesh = mesh;
+            solver.geometry = geometry;
             Sim_handler.mesh = mesh;
             Sim_handler.geometry = geometry;
 
@@ -1503,7 +1503,7 @@ int main(int argc, char** argv) {
             // polyscope::screenshot(basic_name+std::to_string(current_t)+".jpg",true);
             // std::cout<<"SMALL TS?\n";
             start = chrono::steady_clock::now();
-            if(M3DG.small_TS){
+            if(solver.small_TS){
                     std::cout<<"Finishing\n";
             //     break;
             } 
@@ -1511,7 +1511,7 @@ int main(int argc, char** argv) {
     
 
         }
-        // std::cout<<"Redeclaring M3DG\n";
+        // std::cout<<"Redeclaring solver\n";
         // std::cout<<"Bead_1 position changed? "<< Bead_1.Pos << " \n";
         
         
@@ -1519,13 +1519,13 @@ int main(int argc, char** argv) {
         // std::cout<<"3\n";
         // std::cout<<"Integrating\n";
         
-        // dt_sim=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,sigma,Sim_data, time,Save_bead_data,Bead_filenames,Save_output_data,pulling);
+        // dt_sim=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,sigma,Sim_data, time,Save_bead_data,Bead_filenames,Save_output_data,pulling);
         geometry->refreshQuantities();
         mesh->compress();
         // std::cout<<"We integrate\n";
         if(Integration == "Gradient_descent"){
             // std::cout<<"Gonna integrate now\n";
-            dt_sim = M3DG.integrate(Sim_data, time, Bead_filenames, Save_output_data);
+            dt_sim = solver.integrate(Sim_data, time, Bead_filenames, Save_output_data);
         }
         else if(Integration == "BFGS"){
             // std::cout<<"Integrating BFGS\n";
@@ -1556,8 +1556,8 @@ int main(int argc, char** argv) {
 
                 
                 
-            Hessian_matrix = M3DG.integrate_BFGS(Sim_data, time, Bead_filenames, Save_output_data, Hessian_matrix);
-            // Hessian = M3DG.integrate_BFGS(Sim_data, time, Bead_filenames, Save_output_data, Hessian);
+            Hessian_matrix = solver.integrate_BFGS(Sim_data, time, Bead_filenames, Save_output_data, Hessian_matrix);
+            // Hessian = solver.integrate_BFGS(Sim_data, time, Bead_filenames, Save_output_data, Hessian);
         
         }
         else if(Integration == "Newton"){
@@ -1574,7 +1574,7 @@ int main(int argc, char** argv) {
             if(current_t == 0 || current_t == Switch_t){
                 std::cout<<"defining lagrange mults\n";
 
-                if(!M3DG.boundary){
+                if(!solver.boundary){
 
                 Eigen::VectorXd Lagrange_mults(1);
                 Lagrange_mults(0) = 0.0;
@@ -1594,16 +1594,16 @@ int main(int argc, char** argv) {
 
             std::vector<std::string> Constraints(0);
             
-            if(!M3DG.boundary) Constraints = std::vector<std::string>{"Volume"};
+            if(!solver.boundary) Constraints = std::vector<std::string>{"Volume"};
 
 
             Sim_handler.Constraints = Constraints;
             std::vector<std::string> Data_filenames(0);
 
 
-            M3DG.integrate_Newton(Sim_data, time, Bead_filenames, Save_output_data, Constraints, Data_filenames);
+            solver.integrate_Newton(Sim_data, time, Bead_filenames, Save_output_data, Constraints, Data_filenames);
 
-            if(M3DG.small_TS == true){
+            if(solver.small_TS == true){
                 // Then i will do gradient descent for a while
                 std::cout<<"We will do GD for the next 500 steps\n";
                 Integration = "Gradient_descent";
@@ -1619,7 +1619,7 @@ int main(int argc, char** argv) {
         //     Save_mesh(basic_name,-1);
         //     // std::cout<<"THe simulation went crazy i guess? " << dt_sim <<" \n"; 
         // }
-        if (M3DG.small_TS && current_t>Final_t*0.2 && finish_sim ) {
+        if (solver.small_TS && current_t>Final_t*0.2 && finish_sim ) {
             std::cout<<"The  current t is" << current_t << " and the condition is to be grater than " << Final_t*0.2 <<" \n";
             std::cout << "Ending sim due to small TS \n";
             break;
@@ -1632,7 +1632,7 @@ int main(int argc, char** argv) {
         else{
             // std::cout<<"Adding time\n";
             time+=dt_sim;
-            M3DG.system_time+=1;
+            solver.system_time+=1;
             // std::cout<<"SUccesfully\n";
         }
         if(time>10 && Beads.size()>1 ){
@@ -1682,7 +1682,7 @@ int main(int argc, char** argv) {
         if(current_t%1000==0){
             std::cout<< "Remeshing has taken a total of "<< remeshing_elapsed_time <<" milliseconds\n" << "Saving the mesh has taken a total of "<< saving_mesh_time<< "milliseconds \n Integrating the forces has taken a total of "<< integrate_elapsed_time <<" milliseconds \n\n"; 
 
-        if(M3DG.small_TS && current_t>Final_t*0.2 && finish_sim){ 
+        if(solver.small_TS && current_t>Final_t*0.2 && finish_sim){ 
             std::cout<<"Ending sim due to small TS and long enough time \n";
             break;
         }

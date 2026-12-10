@@ -80,28 +80,28 @@ endif()
 # Edit files to build here.
 set(SRCS 
   src/main.cpp
-  src/Mem-3dg.cpp
-  src/mem-3dg_implicit.cpp
+  src/MembraneSolver.cpp
+  src/MembraneSolver_implicit.cpp
   ../../utils/src/colormap.cpp
 )
 
 set(SRCSparallel 
   src/main_parallel.cpp
 
-  src/Mem-3dg_parallel.cpp
+  src/MembraneSolver_parallel.cpp
   ../../utils/src/colormap.cpp
 )
 
 set(SRCScluster 
   src/main_cluster.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   ../../utils/src/colormap.cpp
 )
 
 set(SRCSclusterparallel 
   src/main_cluster_parallel.cpp
 
-  src/Mem-3dg_parallel.cpp
+  src/MembraneSolver_parallel.cpp
   ../../utils/src/colormap.cpp
 )
 
@@ -110,22 +110,22 @@ set(SRCSclusterparallel
 set(WindowSRCS 
   src/Window.cpp
   src/mean-curvature-flow.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/normal-flow.cpp
-  src/mem-3dg_implicit.cpp
+  src/MembraneSolver_implicit.cpp
   ../../utils/src/colormap.cpp
 )
 set(TEST_Grad_SRCS 
   src/E_tests.cpp
   # src/mean-curvature-flow.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   ../../utils/src/colormap.cpp
 )
 
 # set(simple_SRCS
 #   src/Simple_script.cpp
 #   # src/mean-curvature-flow.cpp
-#   src/Mem-3dg.cpp
+#   src/MembraneSolver.cpp
 #   ../../utils/src/colormap.cpp
 # )
 

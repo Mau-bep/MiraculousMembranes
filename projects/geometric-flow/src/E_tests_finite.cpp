@@ -29,7 +29,7 @@
 #include "imgui.h"
 
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
@@ -76,7 +76,7 @@ bool edge_length_adj;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-Mem3DG M3DG;
+MembraneSolver solver;
 
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -258,7 +258,7 @@ int main(int argc, char** argv) {
     ORIG_VPOS = geometry->inputVertexPositions;
     CoM = geometry->centerOfMass();
     
-    M3DG = Mem3DG(mesh,geometry);
+    solver = MembraneSolver(mesh,geometry);
 
     // Add visualization options.
     // psMesh->setSmoothShade(false);
@@ -365,7 +365,7 @@ int main(int argc, char** argv) {
         std::string filename = basic_name+"Vol_Gradient_evaluation_"+std::to_string(current_t) + ".txt";
         Gradient_data_vol.open(filename);
         Gradient_data_vol<< "Volume grad\n";
-        // M3DG.Grad_Vol(Gradient_data,P0,V_bar);
+        // solver.Grad_Vol(Gradient_data,P0,V_bar);
 
         
         // double A_bar=4*PI*pow(3*V_bar/(4*PI*nu_evol),2.0/3.0);
@@ -373,14 +373,14 @@ int main(int argc, char** argv) {
         filename = basic_name+"Area_Gradient_evaluation_"+std::to_string(current_t) + ".txt";
         Gradient_data_area.open(filename);
         Gradient_data_area<< "Area grad\n";
-        // M3DG.Grad_Area(Gradient_data_area,A_bar,KA);
+        // solver.Grad_Area(Gradient_data_area,A_bar,KA);
         
 
         filename = basic_name+"Bending_Gradient_evaluation_"+std::to_string(current_t) + ".txt";
         Gradient_data_bending.open(filename);
         Gradient_data_bending<< "Bending grad\n";
 
-        dt_sim=M3DG.integrate_finite(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Gradient_data_vol,Gradient_data_area,Gradient_data_bending,Save);
+        dt_sim=solver.integrate_finite(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Gradient_data_vol,Gradient_data_area,Gradient_data_bending,Save);
         Save=false;
         
         
@@ -391,7 +391,7 @@ int main(int argc, char** argv) {
         Gradient_data_vol.open("HI1.txt");
         Gradient_data_area.open("HI2.txt");
         Gradient_data_bending.open("HI3.txt");
-        dt_sim=M3DG.integrate_finite(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Gradient_data_vol,Gradient_data_area,Gradient_data_bending,Save);
+        dt_sim=solver.integrate_finite(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Gradient_data_vol,Gradient_data_area,Gradient_data_bending,Save);
         Gradient_data_bending.close();
         Gradient_data_vol.close();
         Gradient_data_area.close();
@@ -419,7 +419,7 @@ int main(int argc, char** argv) {
     // std::ofstream Gradient_data_bending_2(filename);
     // Gradient_data_bending_2<< "Bending gradients per component\n";
     // // double H_bar=sqrt(4*PI/A_bar)*c0/2.0;
-    // M3DG.Bending_test(Gradient_data_bending_2,H_bar,KB);
+    // solver.Bending_test(Gradient_data_bending_2,H_bar,KB);
 
     // Gradient_data_bending_2.close();
 

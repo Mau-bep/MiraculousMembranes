@@ -1,10 +1,10 @@
 // Implement member functions for MeanCurvatureFlow class.
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 /* Constructor
  * Input: The surface mesh <inputMesh> and geometry <inputGeo>.
  */
-Mem3DG::Mem3DG(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo) {
+MembraneSolver::MembraneSolver(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo) {
 
     // Build member variables: mesh, geometry
     mesh = inputMesh;
@@ -17,7 +17,7 @@ Mem3DG::Mem3DG(ManifoldSurfaceMesh* inputMesh, VertexPositionGeometry* inputGeo)
  * Input: The mass matrix <M> of the mesh, and the timestep <h>.
  * Returns: A sparse matrix representing the mean curvature flow operator.
  */
-Vector<double> Mem3DG::buildFlowOperator(double h, double V_bar, double nu, double c0,double P0,double KA,double KB) const {
+Vector<double> MembraneSolver::buildFlowOperator(double h, double V_bar, double nu, double c0,double P0,double KA,double KB) const {
 
     // Lets get our target area and curvature
     double V=geometry->totalVolume();
@@ -46,7 +46,7 @@ Vector<double> Mem3DG::buildFlowOperator(double h, double V_bar, double nu, doub
 }
 
 
-Vector<double> Mem3DG::OsmoticPressure(double D_P) const {
+Vector<double> MembraneSolver::OsmoticPressure(double D_P) const {
 
     // You have the face normals
     
@@ -74,7 +74,7 @@ Vector<double> Mem3DG::OsmoticPressure(double D_P) const {
 }
 
 
-Vector<double> Mem3DG::SurfaceTension(double lambda) const {
+Vector<double> MembraneSolver::SurfaceTension(double lambda) const {
 
     size_t index;
     Vector3 Normal;
@@ -97,7 +97,7 @@ Vector<double> Mem3DG::SurfaceTension(double lambda) const {
     return -1*lambda*Force;
 }
 
-geometrycentral::Vector3 Mem3DG::dihedralAngleGradient(geometrycentral::surface::Halfedge he, geometrycentral::surface::Vertex v){
+geometrycentral::Vector3 MembraneSolver::dihedralAngleGradient(geometrycentral::surface::Halfedge he, geometrycentral::surface::Vertex v){
     double l = geometry->edgeLengths[he.edge()];
     if (he.edge().isBoundary()) {
     return geometrycentral::Vector3{0, 0, 0};
@@ -128,7 +128,7 @@ geometrycentral::Vector3 Mem3DG::dihedralAngleGradient(geometrycentral::surface:
 }
 
 
-Vector<double> Mem3DG::Bending(double H0,double KB) const {
+Vector<double> MembraneSolver::Bending(double H0,double KB) const {
 
     size_t index;
     size_t neigh_index;
@@ -223,7 +223,7 @@ Vector<double> Mem3DG::Bending(double H0,double KB) const {
 
 // 
 
-double Mem3DG::E_Pressure(double P0, double V_bar) const {
+double MembraneSolver::E_Pressure(double P0, double V_bar) const {
 
 
     double V = geometry->totalVolume();
@@ -231,7 +231,7 @@ double Mem3DG::E_Pressure(double P0, double V_bar) const {
     return 0.5*P0*(V-V_bar)*(V-V_bar)/(V_bar*V_bar);
 }
 
-double Mem3DG::E_Surface(double KA, double A_bar) const {
+double MembraneSolver::E_Surface(double KA, double A_bar) const {
 
     double A= geometry->totalArea();
 
@@ -241,7 +241,7 @@ double Mem3DG::E_Surface(double KA, double A_bar) const {
 }
 
 
-double Mem3DG::E_Bending(double H0,double KB) const{
+double MembraneSolver::E_Bending(double H0,double KB) const{
 
     double Eb=0;
 
@@ -263,7 +263,7 @@ double Mem3DG::E_Bending(double H0,double KB) const{
  * Input: The timestep <h>.
  * Returns:
  */
-void Mem3DG::integrate(double h, double V_bar, double nu, double c0,double P0,double KA,double KB ) {
+void MembraneSolver::integrate(double h, double V_bar, double nu, double c0,double P0,double KA,double KB ) {
 
     Vector<double> Total_force=buildFlowOperator(h,V_bar,nu,c0,P0,KA,KB);
     Vector3 Update;

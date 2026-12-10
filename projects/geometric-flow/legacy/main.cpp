@@ -29,8 +29,8 @@
 #include "args/args.hxx"
 #include "imgui.h"
 
-// #include "Mem-3dg.h"
-#include "Mem-3dg_implicit.h"
+// #include "MembraneSolver.h"
+#include "MembraneSolver_implicit.h"
 #include "Beads.h"
 #include "math.h"
 
@@ -86,7 +86,7 @@ bool edge_length_adj;
 VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
-IMem3DG IM3DG;
+MembraneSolverImplicit solver_implicit;
 
 // RemeshBoundaryCondition defaultRemeshOptions;
 
@@ -365,7 +365,7 @@ int main(int argc, char **argv)
     mesh = mesh_uptr.release();
     geometry = geometry_uptr.release();
 
-    IM3DG = IMem3DG(mesh, geometry);
+    solver_implicit = MembraneSolverImplicit(mesh, geometry);
 
     // Add visualization options.
     // polyscope::screenshot("./This_filename_is_nice_right.jpg",true);
@@ -452,7 +452,7 @@ int main(int argc, char **argv)
             arcsim::delete_mesh(Cloth_1.mesh);
             mesh = mesh_uptr.release();
             geometry = geometry_uptr.release();
-            IM3DG = IMem3DG(mesh, geometry);
+            solver_implicit = MembraneSolverImplicit(mesh, geometry);
         }
 
         if (false)
@@ -513,7 +513,7 @@ int main(int argc, char **argv)
             }
             std::cout << " THe simulation time is " << time << "\n";
             // std::cout<< "The spontaneous curvature is " << H0<< "\n";
-            // std::cout << "The system time is " << M3DG.system_time <<"\n\n";
+            // std::cout << "The system time is " << solver.system_time <<"\n\n";
 
             std::cout << "Ten iterations took " << chrono::duration_cast<chrono::milliseconds>(end - start).count() << " miliseconds\n\n\n";
 
@@ -524,8 +524,8 @@ int main(int argc, char **argv)
         // I just want to change this part.
         double V = geometry->totalVolume();
         double D_P = -P0 * (V - V_bar) / V_bar / V_bar;
-        // VertexData<Vector3> Surf_grad=M3DG.SurfaceGrad();
-        // VertexData<Vector3> Volume_grad=M3DG.OsmoticPressure(D_P);
+        // VertexData<Vector3> Surf_grad=solver.SurfaceGrad();
+        // VertexData<Vector3> Volume_grad=solver.OsmoticPressure(D_P);
 
         // Now i need to integrate
 
@@ -545,9 +545,9 @@ int main(int argc, char **argv)
         // if(current_t>200) TS = 2e-1;
         // if(current_t>400) TS = e-1;
         std::cout << "Calling integrator\n";
-        IM3DG.integrate(TS, nu, V_bar, P0, KA, KB);
+        solver_implicit.integrate(TS, nu, V_bar, P0, KA, KB);
         std::cout << "Integrating done\n";
-        // TS = IM3DG.integrate_Sob(TS,KB,Sim_data,Save_output_data);
+        // TS = solver_implicit.integrate_Sob(TS,KB,Sim_data,Save_output_data);
         if (TS < 0)
         {
             std::cout << "The simulation Ended \n";
@@ -560,7 +560,7 @@ int main(int argc, char **argv)
         // nu_evol= time<50 ? nu_0 + (nu-nu_0)*time/50 : nu;
         // nu_evol=nu;
         // bool Save_output_data=false;
-        // dt_sim=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_output_data);
+        // dt_sim=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_output_data);
         // if(dt_sim==-1){
         // std::cout<<"Sim broke\n";
         // break;

@@ -37,7 +37,7 @@
 #include "imgui.h"
 
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 #include "Beads.h"
 
 
@@ -108,7 +108,7 @@ VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
  
 
-Mem3DG M3DG;
+MembraneSolver solver;
 Bead Bead_1;
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -531,9 +531,9 @@ int main(int argc, char** argv) {
     
     // Bead_1.pulling_speed=pullin_force;
     
-    M3DG = Mem3DG(mesh,geometry);
-    for( size_t i = 0 ; i< Beads.size() ; i++) M3DG.Add_bead(&Beads[i]);
-    // M3DG.Add_bead(&Beads);
+    solver = MembraneSolver(mesh,geometry);
+    for( size_t i = 0 ; i< Beads.size() ; i++) solver.Add_bead(&Beads[i]);
+    // solver.Add_bead(&Beads);
     // Add visualization options.
     
     std::stringstream nustream;
@@ -683,15 +683,15 @@ int main(int argc, char** argv) {
             // std::cout<<"remeshing\n";
             arcsim::dynamic_remesh(Cloth_1);
             
-            Bead_1 = M3DG.Bead_1;
-            prev_force = M3DG.Bead_1.Total_force.norm2();
-            prev_strength = M3DG.Bead_1.strength;
-            prev_E = M3DG.Bead_1.prev_E_stationary;
-            Bead_force = M3DG.Bead_1.Total_force;
-            // std::cout<<"accesing m3dg data\n";
-            Save_ss = M3DG.Save_SS;
-            Stop_increasing = M3DG.stop_increasing;
-            Mem_Force = M3DG.Total_force;
+            Bead_1 = solver.Bead_1;
+            prev_force = solver.Bead_1.Total_force.norm2();
+            prev_strength = solver.Bead_1.strength;
+            prev_E = solver.Bead_1.prev_E_stationary;
+            Bead_force = solver.Bead_1.Total_force;
+            // std::cout<<"accesing solver data\n";
+            Save_ss = solver.Save_SS;
+            Stop_increasing = solver.stop_increasing;
+            Mem_Force = solver.Total_force;
             // std::cout<<"we accessed\n";
             delete mesh;
             delete geometry;
@@ -714,17 +714,17 @@ int main(int argc, char** argv) {
                     
 
 
-            // M3DG = Mem3DG(mesh,geometry,Bead_1);
-            M3DG = Mem3DG(mesh,geometry);
-            M3DG.Save_SS = Save_ss;
-            M3DG.system_time = current_t;
+            // solver = MembraneSolver(mesh,geometry,Bead_1);
+            solver = MembraneSolver(mesh,geometry);
+            solver.Save_SS = Save_ss;
+            solver.system_time = current_t;
             // std::cout<<"time is"<<time<<"\n";
-            M3DG.stop_increasing = Stop_increasing;
+            solver.stop_increasing = Stop_increasing;
             
-            // M3DG.Add_bead(&Bead_1);
+            // solver.Add_bead(&Bead_1);
             for(size_t i = 0 ; i<Beads.size(); i++){
                 Beads[i].Reasign_mesh(mesh,geometry);
-                M3DG.Add_bead(&Beads[i]);
+                solver.Add_bead(&Beads[i]);
             }
 
 
@@ -734,9 +734,9 @@ int main(int argc, char** argv) {
 
         }
         else{
-        prev_force = M3DG.Bead_1.Total_force.norm2();
+        prev_force = solver.Bead_1.Total_force.norm2();
         // Bead_1.prev_force=prev_force;
-        M3DG.Bead_1.prev_force = prev_force;
+        solver.Bead_1.prev_force = prev_force;
         // if(current_t%10==0 ){
         start_time_control=chrono::steady_clock::now();
         n_vert_old=mesh->nVertices();
@@ -770,7 +770,7 @@ int main(int argc, char** argv) {
         }
         
 
-        if( (M3DG.Save_SS && !Stop_increasing) || (Stop_increasing && current_t%500==0)){
+        if( (solver.Save_SS && !Stop_increasing) || (Stop_increasing && current_t%500==0)){
             
             SS_index=SS_index+1;
             // Ok lets try to do this
@@ -794,7 +794,7 @@ int main(int argc, char** argv) {
             }
 
 
-            M3DG.Save_SS = false;
+            solver.Save_SS = false;
         }
 
 
@@ -808,7 +808,7 @@ int main(int argc, char** argv) {
 
         
         if(current_t%1000==0 || crash){
-            // std::cout<<"THe bead position is "<< M3DG.Bead_1.Pos<<" \n";
+            // std::cout<<"THe bead position is "<< solver.Bead_1.Pos<<" \n";
             start_saving = chrono::steady_clock::now();
             std::cout<<"Saving mesh \n";
 
@@ -871,7 +871,7 @@ int main(int argc, char** argv) {
             break;
         }
         start_time_control = chrono::steady_clock::now();
-        dt_sim=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_bead_data,Bead_filenames,Save_output_data,pulling);
+        dt_sim=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time,Save_bead_data,Bead_filenames,Save_output_data,pulling);
 
         end_time_control = chrono::steady_clock::now();
         integrate_elapsed_time += chrono::duration_cast<chrono::milliseconds>(end_time_control-start_time_control).count(); 
@@ -884,7 +884,7 @@ int main(int argc, char** argv) {
         Bead_data.close();
         Sim_data.close();
         if(current_t%1000==0){
-            std::cout<<"THe position of the bead is "<< M3DG.Beads[0]->Pos<<"\n";
+            std::cout<<"THe position of the bead is "<< solver.Beads[0]->Pos<<"\n";
             std::cout<< "Remeshing has taken a total of "<< remeshing_elapsed_time <<" milliseconds\n" << "Saving the mesh has taken a total of "<< saving_mesh_time<< "milliseconds \n Integrating the forces has taken a total of "<< integrate_elapsed_time <<" milliseconds \n\n"; 
         }
         if(dt_sim==-1){

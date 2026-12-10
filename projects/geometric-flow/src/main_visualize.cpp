@@ -33,7 +33,7 @@
 #include "args/args.hxx"
 #include "imgui.h"
 
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 #include "Beads.h"
 #include "Interaction.h"
 #include "Energy_Handler.h"
@@ -59,7 +59,7 @@ std::unique_ptr<T> make_unique(Args &&...args)
 Simulation sim;
 ManifoldSurfaceMesh *&mesh = sim.mesh;
 VertexPositionGeometry *&geometry = sim.geometry;
-Mem3DG &M3DG = sim.M3DG;
+MembraneSolver &solver = sim.solver;
 E_Handler &Sim_handler = sim.Sim_handler;
 std::vector<Bead> &Beads = sim.Beads;
 std::vector<std::string> &Energies = sim.Energies;
@@ -524,8 +524,8 @@ Vector3 Get_bead_pos(std::string filename, int step)
 void computeColors()
 {
 
-    Face_sizings = M3DG.Face_sizings();
-    Vert_sizings = M3DG.Vert_sizing(Face_sizings);
+    Face_sizings = solver.Face_sizings();
+    Vert_sizings = solver.Vert_sizing(Face_sizings);
 
     double F_sizing_max = 0.0;
     double V_sizing_max = 0.0;
@@ -610,27 +610,27 @@ void updateTargetArea(size_t current_t, double origArea, double targetArea, doub
 double Integration_step(int timestep, bool Save, bool First_iter)
 {
     double timeStep;
-    M3DG.discreteTs = timestep;
+    solver.discreteTs = timestep;
     if (Save)
         Sim_data = std::ofstream(filename, std::ios_base::app);
     if (Integration == "Gradient_descent")
     {
-        timeStep = M3DG.integrate(Sim_data, timestep, Bead_filenames, Save);
+        timeStep = solver.integrate(Sim_data, timestep, Bead_filenames, Save);
     }
     if (Integration == "BFGS")
     {
-        M3DG.m = 10;
-        timeStep = M3DG.integrate_BFGS(Sim_data, timestep, Bead_filenames, Save);
+        solver.m = 10;
+        timeStep = solver.integrate_BFGS(Sim_data, timestep, Bead_filenames, Save);
     }
     if (Integration == "BFGS-Normal")
     {
-        M3DG.m = 10;
+        solver.m = 10;
         // After a remesh or a history reset too, as main_cluster does: a
         // remesh adds vertices that would otherwise have no normal
-        if (First_iter || M3DG.BFGS_iter == 0)
+        if (First_iter || solver.BFGS_iter == 0)
         {
             std::cout << " Updating vertex normals for BFGS-Normal\n";
-            M3DG.Sim_handler->update_vertex_normals();
+            solver.Sim_handler->update_vertex_normals();
         }
         if (First_iter)
         {
@@ -640,13 +640,13 @@ double Integration_step(int timestep, bool Save, bool First_iter)
             }
         }
         // I will need the vertex normals (need something to know if they have been calculated)
-        timeStep = M3DG.integrate_BFGS_Normal(Sim_data, timestep, Bead_filenames, Save);
+        timeStep = solver.integrate_BFGS_Normal(Sim_data, timestep, Bead_filenames, Save);
     }
     if (Integration == "Newton")
     {
         // I need to know which are the constraints
         std::vector<std::string> Constraints;
-        timeStep = M3DG.integrate_Newton(Sim_data, timestep, Bead_filenames, Save, Constraints, Constraints);
+        timeStep = solver.integrate_Newton(Sim_data, timestep, Bead_filenames, Save, Constraints, Constraints);
     }
     if (Integration == "Newton-Normal")
     {
@@ -708,7 +708,7 @@ double Integration_step(int timestep, bool Save, bool First_iter)
         }
         // Ok i need this thing to
         // I need to know if it is the first iteration or not ...
-        timeStep = M3DG.integrate_Newton_Normal(Sim_data, timestep, Bead_filenames, Save, Constraints, Constraints);
+        timeStep = solver.integrate_Newton_Normal(Sim_data, timestep, Bead_filenames, Save, Constraints, Constraints);
         std::cout << "The timestep is " << timeStep << " \n";
     }
     if (Save)
@@ -782,7 +782,7 @@ VertexData<Vector3> NewtonStep()
     Sim_handler.Lagrange_mult(0) = delta_lambdas(0);
     Sim_handler.Lagrange_mult(1) = delta_lambdas(1);
     // std::cout << "The initial lagrange multipliers are " << Sim_handler.Lagrange_mult.transpose() << "\n";
-    return M3DG.Newton_Normal_step(Sim_data, 0, Bead_filenames, false, Constraints, Constraints);
+    return solver.Newton_Normal_step(Sim_data, 0, Bead_filenames, false, Constraints, Constraints);
 }
 
 int currFrame = 0;
@@ -1275,10 +1275,10 @@ void Callback_anim()
         std::tie(mesh_uptr, geometry_uptr) = readManifoldSurfaceMesh(basic_name + mesh_names[currFrame]);
         mesh = mesh_uptr.release();
         geometry = geometry_uptr.release();
-        M3DG.mesh = mesh;
-        M3DG.geometry = geometry;
-        M3DG.Sim_handler->mesh = mesh;
-        M3DG.Sim_handler->geometry = geometry;
+        solver.mesh = mesh;
+        solver.geometry = geometry;
+        solver.Sim_handler->mesh = mesh;
+        solver.Sim_handler->geometry = geometry;
         // Here
         for (size_t bi = 0; bi < Beads.size(); bi++)
         {
@@ -1290,13 +1290,13 @@ void Callback_anim()
         geometry->requireVertexPositions();
         geometry->inputVertexPositions = geometry->vertexPositions;
         psMesh = registerMembrane();
-        M3DG.BFGS_iter = 0;
+        solver.BFGS_iter = 0;
     }
     // Here go the display of the different gradients (easy to be said and to be done)
     if (ImGui::Button("Bending E grad"))
     {
         VertexData<Vector3> Bending_Egrad(*mesh, Vector3{0.0, 0.0, 0.0});
-        Bending_Egrad = M3DG.Sim_handler->F_Bending(Energy_constants[0]);
+        Bending_Egrad = solver.Sim_handler->F_Bending(Energy_constants[0]);
         psMesh->addVertexVectorQuantity("Bending grad", Bending_Egrad);
     }
 }
@@ -1434,10 +1434,10 @@ void Callback_qts()
 
         mesh = mesh_uptr.release();
         geometry = geometry_uptr.release();
-        M3DG.mesh = mesh;
-        M3DG.geometry = geometry;
-        M3DG.Sim_handler->mesh = mesh;
-        M3DG.Sim_handler->geometry = geometry;
+        solver.mesh = mesh;
+        solver.geometry = geometry;
+        solver.Sim_handler->mesh = mesh;
+        solver.Sim_handler->geometry = geometry;
         for (size_t bi = 0; bi < Beads.size(); bi++)
         {
             Beads[bi].mesh = mesh; // We reassing the mesh
@@ -1455,7 +1455,7 @@ void Callback_qts()
         if (!integratorUpdate)
         {
             last_remesh = 0;
-            M3DG.BFGS_iter = 0;
+            solver.BFGS_iter = 0;
             continueLastCall = false;
         }
 
@@ -1583,7 +1583,7 @@ void Callback_qts()
             {
                 arm_undo();
                 remeshSmallAngles(*mesh, *geometry, Options);
-                M3DG.BFGS_iter = 0;
+                solver.BFGS_iter = 0;
                 mesh->compress();
                 geometry->refreshQuantities(); // i guess yes
             }
@@ -1591,9 +1591,9 @@ void Callback_qts()
             // we do the small angle check
         }
         if (!remesh_paused &&
-            (((integration_counter - last_remesh) >= remesh_every && remesh_every > 0) || flagSmallAngle || M3DG.remesh_flag))
+            (((integration_counter - last_remesh) >= remesh_every && remesh_every > 0) || flagSmallAngle || solver.remesh_flag))
         {
-            M3DG.remesh_flag = false;
+            solver.remesh_flag = false;
             last_remesh = integration_counter;
             arm_undo();
             int n_op = remesh(*mesh, *geometry, Options);
@@ -1630,7 +1630,7 @@ void Callback_qts()
             }
             mesh->compress();
             geometry->refreshQuantities();
-            M3DG.BFGS_iter = 0;
+            solver.BFGS_iter = 0;
             // I need to remesh
         }
         if (undo_armed)
@@ -1643,7 +1643,7 @@ void Callback_qts()
                 // BFGS-Normal recomputes the normals since BFGS_iter is 0
                 restore_snapshot(sim, undo);
                 undo_armed = false;
-                M3DG.BFGS_iter = 0;
+                solver.BFGS_iter = 0;
                 remesh_pause_until = integration_counter + rollback.wait + 1;
                 std::cout << "Remesh at t = " << current_t + integration_counter << " raised " << Energies[i] << " from "
                           << terms_undo[i] << " to " << terms[i] << ", undone; no remeshing for " << rollback.wait
@@ -1658,7 +1658,7 @@ void Callback_qts()
         if (polish_left > 0 && timestepIter > 0 && --polish_left == 0)
         {
             Integration = sim.cfg.polish.then;
-            M3DG.BFGS_iter = 0;
+            solver.BFGS_iter = 0;
             std::cout << "Polish " << n_polish << ": relaxed at t = " << current_t + integration_counter << ", back to "
                       << Integration << "\n";
         }
@@ -1672,9 +1672,9 @@ void Callback_qts()
         {
             // The step after a remesh failed: undo the remesh instead of stopping
             restore_snapshot(sim, undo);
-            M3DG.BFGS_iter = 0;
-            M3DG.remesh_flag = false;
-            M3DG.step_failed = false;
+            solver.BFGS_iter = 0;
+            solver.remesh_flag = false;
+            solver.step_failed = false;
             remesh_pause_until = integration_counter + rollback.wait + 1;
             std::cout << "The step after the remesh at t = " << current_t + integration_counter
                       << " failed, remesh undone; no remeshing for " << rollback.wait << " steps\n";
@@ -1779,8 +1779,8 @@ void Callback_qts()
         {
             if (ImGui::Button("Display normals"))
             {
-                M3DG.Sim_handler->update_vertex_normals();
-                psMesh->addVertexVectorQuantity("Normals", M3DG.Sim_handler->Vertex_normals);
+                solver.Sim_handler->update_vertex_normals();
+                psMesh->addVertexVectorQuantity("Normals", solver.Sim_handler->Vertex_normals);
             }
             // I want to add a button for triangle quality.
             if (ImGui::Button("^Qual"))
@@ -1820,11 +1820,11 @@ void Callback_qts()
 
             if (ImGui::Button("Bending Energy"))
             {
-                psMesh->addVertexScalarQuantity("Bending Energy", M3DG.Sim_handler->Ev_Bending(std::vector<double>{1.0, 0.0}));
+                psMesh->addVertexScalarQuantity("Bending Energy", solver.Sim_handler->Ev_Bending(std::vector<double>{1.0, 0.0}));
             }
             if (ImGui::Button("Bending Energy tan"))
             {
-                psMesh->addVertexScalarQuantity("Bending Energy Tan", M3DG.Sim_handler->Ev_Bending_tan(std::vector<double>{1.0, 0.0}));
+                psMesh->addVertexScalarQuantity("Bending Energy Tan", solver.Sim_handler->Ev_Bending_tan(std::vector<double>{1.0, 0.0}));
             }
 
             ImGui::TreePop();
@@ -2090,8 +2090,8 @@ void Callback_qts()
             geometry->requireEdgeIndices();
 
             mesh->compress();
-            M3DG.mesh = mesh;
-            M3DG.geometry = geometry;
+            solver.mesh = mesh;
+            solver.geometry = geometry;
             psMesh = registerMembrane();
 
             polyscope::state::facePickIndStart = mesh->nVertices();
@@ -2193,13 +2193,13 @@ void Callback_curvatures()
     if (ImGui::Button("Bending E grad"))
     {
         VertexData<Vector3> Bending_Egrad(*mesh, Vector3{0.0, 0.0, 0.0});
-        Bending_Egrad = M3DG.Sim_handler->F_Bending(Energy_constants[0]);
+        Bending_Egrad = solver.Sim_handler->F_Bending(Energy_constants[0]);
         psMesh->addVertexVectorQuantity("Bending Egrad", Bending_Egrad);
     }
     if (ImGui::Button("Laplace E grad"))
     {
         VertexData<Vector3> Laplace_Egrad(*mesh, Vector3{0.0, 0.0, 0.0});
-        Laplace_Egrad = M3DG.Sim_handler->F_Laplace(Energy_constants[0]);
+        Laplace_Egrad = solver.Sim_handler->F_Laplace(Energy_constants[0]);
         psMesh->addVertexVectorQuantity("Laplace Egrad", Laplace_Egrad);
     }
 }
@@ -2273,9 +2273,9 @@ void functionCallback()
     {
         // Results/Debug_remesh_trial/Bending_1.0000_Bead_radius_0.3000_str_400.0000_Nsim_8
         std::cout << "Calculating gradient\n";
-        M3DG.Sim_handler->Calculate_gradient();
-        Gradient_vertex = M3DG.Sim_handler->Current_grad;
-        // Gradient_vertex = M3DG.Bending(0.0) + Beads[0].Gradient();
+        solver.Sim_handler->Calculate_gradient();
+        Gradient_vertex = solver.Sim_handler->Current_grad;
+        // Gradient_vertex = solver.Bending(0.0) + Beads[0].Gradient();
         psMesh->addVertexVectorQuantity("Gradient", Gradient_vertex);
     }
 
@@ -2438,8 +2438,8 @@ void functionCallback()
                 std::tie(mesh_uptr, geometry_uptr) = readManifoldSurfaceMesh(basic_name + "membrane_" + std::to_string(inspect_timestep) + ".obj");
                 mesh = mesh_uptr.release();
                 geometry = geometry_uptr.release();
-                M3DG.mesh = mesh;
-                M3DG.geometry = geometry;
+                solver.mesh = mesh;
+                solver.geometry = geometry;
                 Sim_handler.mesh = mesh;
                 Sim_handler.geometry = geometry;
 
@@ -2512,8 +2512,8 @@ void functionCallback()
             Sim_handler.Constraints = std::vector<std::string>{};
             first_newton = false;
         }
-        // M3DG.integrate_Newton(Sim_data,0.0,Energies,false,std::vector<std::string>{"Volume","CMx","CMy","CMz","Rx","Ry","Rz"},std::vector<std::string>{"Files"});
-        M3DG.integrate_Newton(Sim_data, 0.0, Energies, false, std::vector<std::string>{}, std::vector<std::string>{"Files"});
+        // solver.integrate_Newton(Sim_data,0.0,Energies,false,std::vector<std::string>{"Volume","CMx","CMy","CMz","Rx","Ry","Rz"},std::vector<std::string>{"Files"});
+        solver.integrate_Newton(Sim_data, 0.0, Energies, false, std::vector<std::string>{}, std::vector<std::string>{"Files"});
 
         Gradient_newton = Sim_handler.Current_grad;
 
@@ -2533,8 +2533,8 @@ void functionCallback()
             first_newton = false;
         }
 
-        // M3DG.integrate_Newton(Sim_data,0.0,Energies,false,std::vector<std::string>{"Volume","Area","CMx","CMy","CMz","Rx","Ry","Rz"},std::vector<std::string>{"Files"});
-        M3DG.integrate_Newton(Sim_data, 0.0, Energies, false, std::vector<std::string>{}, std::vector<std::string>{"Files"});
+        // solver.integrate_Newton(Sim_data,0.0,Energies,false,std::vector<std::string>{"Volume","Area","CMx","CMy","CMz","Rx","Ry","Rz"},std::vector<std::string>{"Files"});
+        solver.integrate_Newton(Sim_data, 0.0, Energies, false, std::vector<std::string>{}, std::vector<std::string>{"Files"});
 
         // Gradient_newton = Sim_handler.Current_grad;
         // geometry->inputVertexPositions += Gradient_newton;
@@ -2545,14 +2545,14 @@ void functionCallback()
 
     // if(ImGui::Button(Energies[1].c_str()))
     // {
-    //     VertexData<Vector3> Gradient_temp = M3DG.Sim_handler->F_Bending(Energy_constants[1]);
+    //     VertexData<Vector3> Gradient_temp = solver.Sim_handler->F_Bending(Energy_constants[1]);
     //     psMesh->addVertexVectorQuantity("Gradient Bending", Gradient_temp);
 
     // }
 
     // if(ImGui::Button(Energies[0].c_str()))
     // {
-    //     VertexData<Vector3> Gradient_temp = M3DG.Sim_handler->F_SurfaceTension(Energy_constants[0]);
+    //     VertexData<Vector3> Gradient_temp = solver.Sim_handler->F_SurfaceTension(Energy_constants[0]);
     //     psMesh->addVertexVectorQuantity("Gradient Surface tension", Gradient_temp);
     // }
 
@@ -2610,8 +2610,8 @@ void functionCallback()
         mesh = mesh_uptr.release();
         geometry = geometry_uptr.release();
 
-        M3DG.mesh = mesh;
-        M3DG.geometry = geometry;
+        solver.mesh = mesh;
+        solver.geometry = geometry;
         std::cout << "deleted\n";
         if (Beads.size() > 0)
         {
@@ -2659,10 +2659,10 @@ void functionCallback()
         std::cout << "6\n";
         geometry = geometry_uptr.release();
         std::cout << "7\n";
-        M3DG.mesh = mesh;
+        solver.mesh = mesh;
         std::cout << "8\n";
 
-        M3DG.geometry = geometry;
+        solver.geometry = geometry;
         std::cout << "9\n";
         geometry->requireVertexPositions();
         Beads[0].Pos = NewPos;
@@ -2690,7 +2690,7 @@ void functionCallback()
         for (size_t i = 0; i < integration_steps; i++)
         {
 
-            double dt = M3DG.integrate(Sim_data, 0.0, Bead_filenames, false);
+            double dt = solver.integrate(Sim_data, 0.0, Bead_filenames, false);
             std::cout << "Integrating\n";
             std::cout << "TImestep is " << dt << "\n";
             redraw();
@@ -2745,8 +2745,8 @@ void create_run_folder(const std::string &config_path, const std::string &dir)
     double V = geometry->totalVolume();
 
     std::ofstream out(dir + "Output_data.txt", std::ios_base::app);
-    M3DG.write_output_row(out, 0.0, V, A, tot_E, 0.0);
-    M3DG.write_bead_rows(bead_files);
+    solver.write_output_row(out, 0.0, V, A, tot_E, 0.0);
+    solver.write_bead_rows(bead_files);
     std::cout << "Created " << dir << " with the initial state, E = " << tot_E << "\n";
 }
 

@@ -29,7 +29,7 @@ void NormalNLP::update_positions(
     std::ofstream file("T_evol.txt", std::ios::app);
     if (file.is_open())
     {
-        Index p = M3DG->mesh->nVertices();
+        Index p = solver->mesh->nVertices();
         for (Index i = 0; i < p; i++)
         {
             file << x[i] << " ";
@@ -38,19 +38,19 @@ void NormalNLP::update_positions(
         file.close();
     }
 
-    VertexData<double> ts(*M3DG->mesh);
+    VertexData<double> ts(*solver->mesh);
 
-    for (Vertex v : M3DG->mesh->vertices())
+    for (Vertex v : solver->mesh->vertices())
     {
         ts[v] = x[v.getIndex()];
     }
 
     // geometry->inputVertexPositions = ORIG_VPOS + Normals*ts;
-    M3DG->geometry->inputVertexPositions = ORIG_VPOS + Normals * ts;
+    solver->geometry->inputVertexPositions = ORIG_VPOS + Normals * ts;
     // geometry->refreshQuantities();
-    M3DG->geometry->refreshQuantities();
+    solver->geometry->refreshQuantities();
     // return false;
-    // std::cout << "The bead should go to " << x[M3DG->mesh->nVertices()] << " " << x[M3DG->mesh->nVertices() + 1] << " " << x[M3DG->mesh->nVertices() + 2] << " \n";
+    // std::cout << "The bead should go to " << x[solver->mesh->nVertices()] << " " << x[solver->mesh->nVertices() + 1] << " " << x[solver->mesh->nVertices() + 2] << " \n";
 
     return;
 }
@@ -62,8 +62,8 @@ bool NormalNLP::get_nlp_info(
     IndexStyleEnum &index_style)
 {
     // std::cout<<"Getting NLP info \n";
-    double N_vert = M3DG->mesh->nVertices();
-    // double N_beads = M3DG->Beads.size();
+    double N_vert = solver->mesh->nVertices();
+    // double N_beads = solver->Beads.size();
     // std::cout << "The number of beads is " << N_beads << "\n";
     // The number of variables is 3 times the number of vertices + the beads
     n = N_vert;
@@ -71,8 +71,8 @@ bool NormalNLP::get_nlp_info(
 
     // There are 2 constraints in this problem the volume and the area
 
-    // std::cout << "The number of constraints is " << M3DG->Sim_handler->Constraints.size() << "\n";
-    m = M3DG->Sim_handler->Constraints.size();
+    // std::cout << "The number of constraints is " << solver->Sim_handler->Constraints.size() << "\n";
+    m = solver->Sim_handler->Constraints.size();
 
     // 2 constraints, so Jacobian has nonzero entries. For volume and area constraints, each depends on all vertices
     nnz_jac_g = m * (N_vert); // I need to calculate this
@@ -80,7 +80,7 @@ bool NormalNLP::get_nlp_info(
 
     // std::cout << "CALCULATING HESSIAN\n";
 
-    Eigen::SparseMatrix<double> Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E_Normal() + M3DG->Sim_handler->Calculate_Hessian_Constraints_Normal();
+    Eigen::SparseMatrix<double> Hessian_temp = solver->Sim_handler->Calculate_Hessian_E_Normal() + solver->Sim_handler->Calculate_Hessian_Constraints_Normal();
 
     // Here i want to iterate over this
     std::ofstream file("../Results/Nonzeroelements_init.txt", std::ios::app);
@@ -124,8 +124,8 @@ bool NormalNLP::get_bounds_info(
     // here, the n and m we gave IPOPT in get_nlp_info are passed back to us.
     // If desired, we could assert to make sure they are what we think they are.
     std::cout << "\t\tGetting bounds info\n";
-    assert(n == (M3DG->mesh->nVertices()));
-    assert(m == M3DG->Sim_handler->Constraints.size());
+    assert(n == (solver->mesh->nVertices()));
+    assert(m == solver->Sim_handler->Constraints.size());
 
     // Set bounds for vertex positions (In theory no bounds, but we set large bounds to help numerical stability)
     for (Index i = 0; i < n; i++)
@@ -134,13 +134,13 @@ bool NormalNLP::get_bounds_info(
         x_u[i] = 1.0e19;
     }
     // Set bounds for the constraints (equality constraints for volume and area)
-    g_l[0] = M3DG->Sim_handler->Trgt_vol;
-    g_u[0] = M3DG->Sim_handler->Trgt_vol;
+    g_l[0] = solver->Sim_handler->Trgt_vol;
+    g_u[0] = solver->Sim_handler->Trgt_vol;
 
     if (m == 2)
     {
-        g_l[1] = M3DG->Sim_handler->Trgt_area;
-        g_u[1] = M3DG->Sim_handler->Trgt_area;
+        g_l[1] = solver->Sim_handler->Trgt_area;
+        g_u[1] = solver->Sim_handler->Trgt_area;
     }
 
     std::cout << "Bounds info obtained \n";
@@ -169,11 +169,11 @@ bool NormalNLP::get_starting_point(
     // we initialize x with the current vertex positions and bead positions
     Index idx = 0;
 
-    for (int v = 0; v < M3DG->mesh->nVertices(); v++)
+    for (int v = 0; v < solver->mesh->nVertices(); v++)
     {
         x[idx++] = 0;
     }
-    // for (auto bead : M3DG->Beads)
+    // for (auto bead : solver->Beads)
     // {
     //     x[idx++] = bead->Pos[0];
     //     x[idx++] = bead->Pos[1];
@@ -195,7 +195,7 @@ bool NormalNLP::eval_f(
 
     double E = 0;
 
-    M3DG->Sim_handler->Calculate_energies(&E);
+    solver->Sim_handler->Calculate_energies(&E);
     // std::cout<<"Current energy is "<< E << "\n";
 
     obj_value = E;
@@ -213,21 +213,21 @@ bool NormalNLP::eval_grad_f(
     // std::cout << " Eval grad f\n";
     // if (new_x)
     update_positions(x);
-    M3DG->Sim_handler->Calculate_gradient();
+    solver->Sim_handler->Calculate_gradient();
 
-    VertexData<Vector3> Current_grad = M3DG->Sim_handler->Current_grad;
+    VertexData<Vector3> Current_grad = solver->Sim_handler->Current_grad;
 
     Index idx = 0;
     Vector3 beadGrad;
-    for (int i = 0; i < M3DG->mesh->nVertices(); i++)
+    for (int i = 0; i < solver->mesh->nVertices(); i++)
     {
         grad_f[i] = -1 * dot(Current_grad[i], Normals[i]); // Start with zero gradient
         idx++;
     }
-    // for (size_t b = 0; b < M3DG->Beads.size(); b++)
+    // for (size_t b = 0; b < solver->Beads.size(); b++)
     // {
     //     std::cout << "Evaluating gradient for bead " << b << "\n";
-    //     beadGrad = -1 * M3DG->Beads[b]->Total_force;
+    //     beadGrad = -1 * solver->Beads[b]->Total_force;
     //     grad_f[idx++] = beadGrad[0];
     //     grad_f[idx++] = beadGrad[1];
     //     grad_f[idx++] = beadGrad[2];
@@ -248,12 +248,12 @@ bool NormalNLP::eval_g(
     update_positions(x);
 
     // Volume constraint
-    g[0] = M3DG->geometry->totalVolume();
+    g[0] = solver->geometry->totalVolume();
 
     // Area constraint
     if (m == 2)
     {
-        g[1] = M3DG->geometry->totalArea();
+        g[1] = solver->geometry->totalArea();
     }
 
     return true;
@@ -283,7 +283,7 @@ bool NormalNLP::eval_jac_g(
 
         for (Index constr = 0; constr < m; constr++)
         {
-            for (int v = 0; v < M3DG->mesh->nVertices(); v++)
+            for (int v = 0; v < solver->mesh->nVertices(); v++)
             {
                 // Each vertex contributes to each constraint
                 // for (int dim = 0; dim < 3; dim++) {
@@ -299,20 +299,20 @@ bool NormalNLP::eval_jac_g(
         // if (new_x)
         update_positions(x);
 
-        VertexData<Vector3> volGrad = M3DG->Sim_handler->F_Volume(std::vector<double>{1.0});
+        VertexData<Vector3> volGrad = solver->Sim_handler->F_Volume(std::vector<double>{1.0});
 
         Index idx = 0;
 
-        for (size_t i = 0; i < M3DG->mesh->nVertices(); i++)
+        for (size_t i = 0; i < solver->mesh->nVertices(); i++)
         {
             values[idx++] = -1 * dot(volGrad[i], Normals[i]);
         }
 
         if (m == 2)
         {
-            VertexData<Vector3> areaGrad = M3DG->Sim_handler->F_SurfaceTension(std::vector<double>{1.0});
+            VertexData<Vector3> areaGrad = solver->Sim_handler->F_SurfaceTension(std::vector<double>{1.0});
 
-            for (size_t i = 0; i < M3DG->mesh->nVertices(); i++)
+            for (size_t i = 0; i < solver->mesh->nVertices(); i++)
             {
                 values[idx++] = -1 * dot(areaGrad[i], Normals[i]);
             }
@@ -341,7 +341,7 @@ bool NormalNLP::eval_h(
     if (values == NULL)
     {
         Eigen::SparseMatrix<double> Hessian_temp;
-        Hessian_temp = M3DG->Sim_handler->Calculate_Hessian_E_Normal() + M3DG->Sim_handler->Calculate_Hessian_Constraints_Normal();
+        Hessian_temp = solver->Sim_handler->Calculate_Hessian_E_Normal() + solver->Sim_handler->Calculate_Hessian_Constraints_Normal();
         // std::cout << "The number of nonzero elements in the hessian are " << Hessian_temp.nonZeros() << "\n";
         Index idx = 0;
 
@@ -373,9 +373,9 @@ bool NormalNLP::eval_h(
 
         Eigen::SparseMatrix<double> Hessian_temp;
         if (m == 1)
-            Hessian_temp = obj_factor * M3DG->Sim_handler->Calculate_Hessian_E_Normal() + lambda[0] * M3DG->Sim_handler->H_Volume_Normal(std::vector<double>{1.0});
+            Hessian_temp = obj_factor * solver->Sim_handler->Calculate_Hessian_E_Normal() + lambda[0] * solver->Sim_handler->H_Volume_Normal(std::vector<double>{1.0});
         if (m == 2)
-            Hessian_temp = obj_factor * M3DG->Sim_handler->Calculate_Hessian_E_Normal() + lambda[0] * M3DG->Sim_handler->H_Volume_Normal(std::vector<double>{1.0}) + lambda[1] * M3DG->Sim_handler->H_SurfaceTension_Normal({1.0});
+            Hessian_temp = obj_factor * solver->Sim_handler->Calculate_Hessian_E_Normal() + lambda[0] * solver->Sim_handler->H_Volume_Normal(std::vector<double>{1.0}) + lambda[1] * solver->Sim_handler->H_SurfaceTension_Normal({1.0});
 
         // std::cout << "The number of nonzero elements in the hessian are " << Hessian_temp.nonZeros() << "\n";
         int idx = 0;
@@ -440,13 +440,13 @@ void NormalNLP::finalize_solution(
     std::cout << "\n\nObjective value\n";
     std::cout << "f(x*) = " << obj_value << "\n";
     // std::cout<<" The vertex positions are :\n";
-    // for (int v =0; v < M3DG->mesh->nVertices(); v++) {
-    //     Vector3 pos = M3DG->geometry->inputVertexPositions[v];
+    // for (int v =0; v < solver->mesh->nVertices(); v++) {
+    //     Vector3 pos = solver->geometry->inputVertexPositions[v];
     //     std::cout << "Vertex " << v << ": (" << pos[0] << ", " << pos[1] << ", " << pos[2] << ")\n";
     // }
 
-    std::cout << "The target volume is " << M3DG->Sim_handler->Trgt_vol << " and the final volume is " << M3DG->geometry->totalVolume() << "\n";
-    std::cout << "The target area is " << M3DG->Sim_handler->Trgt_area << " and the final area is " << M3DG->geometry->totalArea() << "\n";
+    std::cout << "The target volume is " << solver->Sim_handler->Trgt_vol << " and the final volume is " << solver->geometry->totalVolume() << "\n";
+    std::cout << "The target area is " << solver->Sim_handler->Trgt_area << " and the final area is " << solver->geometry->totalArea() << "\n";
 }
 
 bool NormalNLP::intermediate_callback(
@@ -465,11 +465,11 @@ bool NormalNLP::intermediate_callback(
     IpoptCalculatedQuantities *ip_cq)
 {
 
-    M3DG->Save_mesh(iter);
+    solver->Save_mesh(iter);
 
-    // M3DG->geometry->totalArea();
-    // M3DG->geometry->totalVolume();
-    // std::cout << "The total area is " << M3DG->geometry->totalArea() << " and the total volume is " << M3DG->geometry->totalVolume() << "\n";
+    // solver->geometry->totalArea();
+    // solver->geometry->totalVolume();
+    // std::cout << "The total area is " << solver->geometry->totalArea() << " and the total volume is " << solver->geometry->totalVolume() << "\n";
 
     return true;
 }

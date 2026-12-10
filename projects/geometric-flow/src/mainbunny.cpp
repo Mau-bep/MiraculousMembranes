@@ -32,7 +32,7 @@
 // #include "willmore-flow.h"
 // #include "willmore-flow-2.h"
 // #include "willmore-flow-scho.h"
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
@@ -87,7 +87,7 @@ Vector3 CoM;                   // original center of mass
 // WillmoreFlow WF;
 // WillmoreFlow2 WF2;
 // WillmoreFlowScho WFS;
-Mem3DG M3DG;
+MembraneSolver solver;
 
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -355,7 +355,7 @@ int main(int argc, char** argv) {
     // WF = WillmoreFlow(mesh,geometry);
     // WF2 = WillmoreFlow2(mesh,geometry);
     // WFS = WillmoreFlowScho(mesh,geometry);
-    M3DG = Mem3DG(mesh,geometry);
+    solver = MembraneSolver(mesh,geometry);
 
     // Add visualization options.
     psMesh->setSmoothShade(false);
@@ -478,7 +478,7 @@ int main(int argc, char** argv) {
 
 
 
-        time+=M3DG.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time);
+        time+=solver.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time);
         // MCF.integrate(TS);
 
 

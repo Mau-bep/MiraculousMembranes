@@ -29,7 +29,7 @@
 #include "imgui.h"
 
 
-#include "Mem-3dg_parallel.h"
+#include "MembraneSolver_parallel.h"
 
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
@@ -78,7 +78,7 @@ VertexData<Vector3> ORIG_VPOS; // original vertex positions
 Vector3 CoM;                   // original center of mass
 
 
-Mem3DG_p M3DG_p;
+MembraneSolverParallel solver_parallel;
 
 
 std::array<double, 3> BLUE = {0.11, 0.388, 0.89};
@@ -214,7 +214,7 @@ int main(int argc, char** argv) {
     // WF = WillmoreFlow(mesh,geometry);
     // WF2 = WillmoreFlow2(mesh,geometry);
     // WFS = WillmoreFlowScho(mesh,geometry);
-    M3DG_p = Mem3DG_p(mesh,geometry);
+    solver_parallel = MembraneSolverParallel(mesh,geometry);
 
     // Add visualization options.
     // psMesh->setSmoothShade(false);
@@ -338,7 +338,7 @@ int main(int argc, char** argv) {
             }
 
             std::cout<< "The spontaneous curvature is " << H0<< "\n";
-            std::cout << "The system time is " << M3DG_p.system_time <<"\n\n";
+            std::cout << "The system time is " << solver_parallel.system_time <<"\n\n";
             
             std::cout<<"A thousand iterations took "<<chrono::duration_cast<chrono::milliseconds>(end-start).count()<<" miliseconds\n";
 
@@ -350,7 +350,7 @@ int main(int argc, char** argv) {
         nu_evol= time<50 ? nu_0 + (nu-nu_0)*time/50 : nu; 
         
 
-        dt_sim=M3DG_p.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time);
+        dt_sim=solver_parallel.integrate(TS,V_bar,nu_evol,c0,P0,KA,KB,Kd,Sim_data,time);
         if(dt_sim==-1){
             std::cout<<"Sim broke\n";
             break;

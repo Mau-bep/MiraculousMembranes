@@ -1,6 +1,6 @@
-// Legacy Mem3DG code, not compiled.
+// Legacy MembraneSolver code, not compiled.
 //
-// Moved out of src/Mem-3dg.cpp during the cleanup: the old per-energy force API,
+// Moved out of src/MembraneSolver.cpp during the cleanup: the old per-energy force API,
 // the integrators and line searches that took the energy constants as arguments,
 // finite-difference checks nothing calls, and a copy of the remesher (the one in
 // use lives in deps/geometry-central/src/surface/remeshing.cpp).
@@ -12,7 +12,7 @@
  * Input: The mass matrix <M> of the mesh, and the timestep <h>.
  * Returns: A sparse matrix representing the mean curvature flow operator.
  */
-VertexData<Vector3> Mem3DG::buildFlowOperator(double h, double V_bar, double nu, double c0, double P0, double KA, double KB, double Kd)
+VertexData<Vector3> MembraneSolver::buildFlowOperator(double h, double V_bar, double nu, double c0, double P0, double KA, double KB, double Kd)
 {
 
   // Lets get our target area and curvature
@@ -37,7 +37,7 @@ VertexData<Vector3> Mem3DG::buildFlowOperator(double h, double V_bar, double nu,
   // +SurfaceTension(lambda)
 }
 
-VertexData<Vector3> Mem3DG::buildFlowOperator(double V_bar, double P0, double KA, double KB, double h)
+VertexData<Vector3> MembraneSolver::buildFlowOperator(double V_bar, double P0, double KA, double KB, double h)
 {
 
   // Lets get our target area and curvature
@@ -63,7 +63,7 @@ VertexData<Vector3> Mem3DG::buildFlowOperator(double V_bar, double P0, double KA
   // +SurfaceTension(lambda)
 }
 
-VertexData<Vector3> Mem3DG::buildFlowOperator(double h, double V_bar, double P0, double KA)
+VertexData<Vector3> MembraneSolver::buildFlowOperator(double h, double V_bar, double P0, double KA)
 {
 
   // Lets get our target area and curvature
@@ -78,7 +78,7 @@ VertexData<Vector3> Mem3DG::buildFlowOperator(double h, double V_bar, double P0,
   // +SurfaceTension(lambda)
 }
 
-VertexData<Vector3> Mem3DG::OsmoticPressure() const
+VertexData<Vector3> MembraneSolver::OsmoticPressure() const
 {
 
   // You have the face normals
@@ -105,7 +105,7 @@ VertexData<Vector3> Mem3DG::OsmoticPressure() const
   return Force;
 }
 
-VertexData<Vector3> Mem3DG::SurfaceTension() const
+VertexData<Vector3> MembraneSolver::SurfaceTension() const
 {
 
   size_t index;
@@ -129,7 +129,7 @@ VertexData<Vector3> Mem3DG::SurfaceTension() const
   return -1 * Force;
 }
 
-Vector3 Mem3DG::computeHalfedgeMeanCurvatureVector(Halfedge he) const
+Vector3 MembraneSolver::computeHalfedgeMeanCurvatureVector(Halfedge he) const
 {
   size_t fID = he.face().getIndex();
   size_t fID_he_twin = he.twin().face().getIndex();
@@ -147,7 +147,7 @@ Vector3 Mem3DG::computeHalfedgeMeanCurvatureVector(Halfedge he) const
   return areaGrad / 2;
 }
 
-Vector3 Mem3DG::computeHalfedgeGaussianCurvatureVector(Halfedge he) const
+Vector3 MembraneSolver::computeHalfedgeGaussianCurvatureVector(Halfedge he) const
 {
   Vector3 gaussVec{0, 0, 0};
   if (!he.edge().isBoundary())
@@ -165,7 +165,7 @@ Vector3 Mem3DG::computeHalfedgeGaussianCurvatureVector(Halfedge he) const
   return gaussVec;
 }
 
-Vector3 Mem3DG::dihedralAngleGradient(Halfedge he, Vertex v) const
+Vector3 MembraneSolver::dihedralAngleGradient(Halfedge he, Vertex v) const
 {
   // std::cout<< he.edge().isBoundary();
 
@@ -208,7 +208,7 @@ Vector3 Mem3DG::dihedralAngleGradient(Halfedge he, Vertex v) const
   return Vector3{0, 0, 0};
 }
 
-VertexData<Vector3> Mem3DG::Bending(double H0) const
+VertexData<Vector3> MembraneSolver::Bending(double H0) const
 {
 
   size_t neigh_index;
@@ -298,12 +298,12 @@ VertexData<Vector3> Mem3DG::Bending(double H0) const
 }
 
 //
-double Mem3DG::E_Volume_constraint(double KV, double V, double V_bar) const
+double MembraneSolver::E_Volume_constraint(double KV, double V, double V_bar) const
 {
   return 0.5 * KV * (V - V_bar) * (V - V_bar) / (V_bar * V_bar);
 }
 
-double Mem3DG::E_Pressure(double P0, double V, double V_bar) const
+double MembraneSolver::E_Pressure(double P0, double V, double V_bar) const
 {
 
   // double V = geometry->totalVolume();
@@ -311,20 +311,20 @@ double Mem3DG::E_Pressure(double P0, double V, double V_bar) const
   return -1 * 0.5 * P0 * (V - V_bar);
 }
 
-double Mem3DG::E_Area_constraint(double KA, double A, double A_bar) const
+double MembraneSolver::E_Area_constraint(double KA, double A, double A_bar) const
 {
 
   return 0.5 * KA * (A - A_bar) * (A - A_bar) / (A_bar * A_bar);
 }
 
-double Mem3DG::E_Surface(double KA, double A, double A_bar) const
+double MembraneSolver::E_Surface(double KA, double A, double A_bar) const
 {
 
   // return 0.5*KA*A*A;
   return 0.5 * KA * (A - A_bar) * (A - A_bar) / (A_bar * A_bar);
 }
 
-double Mem3DG::E_Bending(double H0, double KB) const
+double MembraneSolver::E_Bending(double H0, double KB) const
 {
   size_t index;
   double Eb = 0;
@@ -359,7 +359,7 @@ double Mem3DG::E_Bending(double H0, double KB) const
   return Eb;
 }
 
-SparseMatrix<double> Mem3DG::H2_operator(bool CM, bool Vol_const, bool Area_const)
+SparseMatrix<double> MembraneSolver::H2_operator(bool CM, bool Vol_const, bool Area_const)
 {
 
   // Ok so i have the gradient i want to calculate
@@ -541,7 +541,7 @@ SparseMatrix<double> Mem3DG::H2_operator(bool CM, bool Vol_const, bool Area_cons
   // // return Final_Force;
 }
 
-SparseMatrix<double> Mem3DG::H1_operator(bool CM, bool Vol_const, bool Area_const)
+SparseMatrix<double> MembraneSolver::H1_operator(bool CM, bool Vol_const, bool Area_const)
 {
 
   // Ok so i have the gradient i want to calculate
@@ -671,7 +671,7 @@ SparseMatrix<double> Mem3DG::H1_operator(bool CM, bool Vol_const, bool Area_cons
   return S;
 }
 
-VertexData<Vector3> Mem3DG::Linear_force_field(double x0, double slope) const
+VertexData<Vector3> MembraneSolver::Linear_force_field(double x0, double slope) const
 {
   // Can i make it volume preserving?
 
@@ -718,7 +718,7 @@ VertexData<Vector3> Mem3DG::Linear_force_field(double x0, double slope) const
   return FField + FField_correction;
 }
 
-void Mem3DG::Smooth_vertices()
+void MembraneSolver::Smooth_vertices()
 {
 
   size_t N_vert = mesh->nVertices();
@@ -750,7 +750,7 @@ void Mem3DG::Smooth_vertices()
   return;
 }
 
-double Mem3DG::Backtracking_grad_Normal_2(Eigen::VectorXd p_lambda, double Projection, double Current_grad_norm)
+double MembraneSolver::Backtracking_grad_Normal_2(Eigen::VectorXd p_lambda, double Projection, double Current_grad_norm)
 {
 
   double c1 = 0.0001;
@@ -1127,7 +1127,7 @@ double Mem3DG::Backtracking_grad_Normal_2(Eigen::VectorXd p_lambda, double Proje
   return alpha;
 }
 
-double Mem3DG::Backtracking(VertexData<Vector3> Force, double P0, double V_bar, double A_bar, double KA, double KB, double H_bar, bool bead, bool pulling)
+double MembraneSolver::Backtracking(VertexData<Vector3> Force, double P0, double V_bar, double A_bar, double KA, double KB, double H_bar, bool bead, bool pulling)
 {
 
   // std::cout<<"Backtracking\n";
@@ -1502,7 +1502,7 @@ double Mem3DG::Backtracking(VertexData<Vector3> Force, double P0, double V_bar, 
   return alpha;
 }
 
-double Mem3DG::Backtracking_field(VertexData<Vector3> Force, double D_P, double V_bar, double A_bar, double KA, double KB, double H_bar)
+double MembraneSolver::Backtracking_field(VertexData<Vector3> Force, double D_P, double V_bar, double A_bar, double KA, double KB, double H_bar)
 {
 
   // std::cout<<"Backtracking\n";
@@ -1694,7 +1694,7 @@ double Mem3DG::Backtracking_field(VertexData<Vector3> Force, double D_P, double 
   return alpha;
 }
 
-double Mem3DG::Backtracking(VertexData<Vector3> Force, double D_P, double V_bar, double A_bar, double KA, double KB, double H_bar)
+double MembraneSolver::Backtracking(VertexData<Vector3> Force, double D_P, double V_bar, double A_bar, double KA, double KB, double H_bar)
 {
   double c1 = 1e-4;
   double rho = 0.7;
@@ -1830,7 +1830,7 @@ double Mem3DG::Backtracking(VertexData<Vector3> Force, double D_P, double V_bar,
   return alpha;
 }
 
-VertexData<Vector3> Mem3DG::Project_force(VertexData<Vector3> Force) const
+VertexData<Vector3> MembraneSolver::Project_force(VertexData<Vector3> Force) const
 {
 
   VertexData<Vector3> Projected_Force(*mesh, Vector3({0, 0, 0}));
@@ -1848,7 +1848,7 @@ VertexData<Vector3> Mem3DG::Project_force(VertexData<Vector3> Force) const
 }
 
 // THis is backtracking for volume preserving mean curvature flow
-double Mem3DG::Backtracking(VertexData<Vector3> Force, double D_P, double V_bar, double KA)
+double MembraneSolver::Backtracking(VertexData<Vector3> Force, double D_P, double V_bar, double KA)
 {
   double c1 = 1e-4;
   double rho = 0.7;
@@ -1971,7 +1971,7 @@ double Mem3DG::Backtracking(VertexData<Vector3> Force, double D_P, double V_bar,
   return alpha;
 }
 
-double Mem3DG::integrate_Newton_Normal_Sherman(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data, std::vector<std::string> Constraints, std::vector<std::string> Data_filenames)
+double MembraneSolver::integrate_Newton_Normal_Sherman(std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data, std::vector<std::string> Constraints, std::vector<std::string> Data_filenames)
 {
   std::cout << "THe lagrange multipliers are " << Sim_handler->Lagrange_mult.transpose() << "\n";
   auto start = chrono::steady_clock::now();
@@ -2270,7 +2270,7 @@ double Mem3DG::integrate_Newton_Normal_Sherman(std::ofstream &Sim_data, double t
   // Ok so we have everything i guess?
 }
 
-double Mem3DG::integrate_implicit(std::vector<std::string> Energies, std::vector<std::vector<double>> Energy_constants, std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data)
+double MembraneSolver::integrate_implicit(std::vector<std::string> Energies, std::vector<std::vector<double>> Energy_constants, std::ofstream &Sim_data, double time, std::vector<std::string> Bead_data_filenames, bool Save_output_data)
 {
 
   // Okok what now
@@ -2284,7 +2284,7 @@ double Mem3DG::integrate_implicit(std::vector<std::string> Energies, std::vector
  * Input: The timestep <h>.
  * Returns:
  */
-double Mem3DG::integrate(double h, double V_bar, double nu, double c0, double P0, double KA, double KB, double Kd, std::ofstream &Sim_data, double time, bool bead, std::vector<std::string> Bead_data_filenames, bool Save_output_data, bool pulling)
+double MembraneSolver::integrate(double h, double V_bar, double nu, double c0, double P0, double KA, double KB, double Kd, std::ofstream &Sim_data, double time, bool bead, std::vector<std::string> Bead_data_filenames, bool Save_output_data, bool pulling)
 {
   //, Beads Bead_1
   std::ofstream Bead_data;
@@ -2385,7 +2385,7 @@ double Mem3DG::integrate(double h, double V_bar, double nu, double c0, double P0
   return backtrackstep;
 }
 
-double Mem3DG::integrate_field(double h, double V_bar, double nu, double P0, double KA, double KB, double slope, double x0, std::ofstream &Sim_data, double time, bool Save)
+double MembraneSolver::integrate_field(double h, double V_bar, double nu, double P0, double KA, double KB, double slope, double x0, std::ofstream &Sim_data, double time, bool Save)
 {
   //, Beads Bead_1
 
@@ -2488,7 +2488,7 @@ double Mem3DG::integrate_field(double h, double V_bar, double nu, double P0, dou
 }
 
 // THis is the main integrate
-double Mem3DG::integrate(double h, double V_bar, double nu, double c0, double P0, double KA, double KB, double Kd, std::ofstream &Sim_data, double time, bool Save)
+double MembraneSolver::integrate(double h, double V_bar, double nu, double c0, double P0, double KA, double KB, double Kd, std::ofstream &Sim_data, double time, bool Save)
 {
 
   VertexData<Vector3> Force(*mesh);
@@ -2542,7 +2542,7 @@ double Mem3DG::integrate(double h, double V_bar, double nu, double c0, double P0
 }
 
 // THis integrate will do surface tension + volume preservation
-double Mem3DG::integrate(double h, double V_bar, double P0, double KA, std::ofstream &Sim_data, double time, bool Save)
+double MembraneSolver::integrate(double h, double V_bar, double P0, double KA, std::ofstream &Sim_data, double time, bool Save)
 {
 
   VertexData<Vector3> Force(*mesh);
@@ -2587,7 +2587,7 @@ double Mem3DG::integrate(double h, double V_bar, double P0, double KA, std::ofst
   return backtrackstep;
 }
 
-void Mem3DG::Grad_Vol_dx(std::ofstream &Gradient_file, double P0, double V_bar, size_t index) const
+void MembraneSolver::Grad_Vol_dx(std::ofstream &Gradient_file, double P0, double V_bar, size_t index) const
 {
   // I want to calculate the gradient of the volume
   VertexData<Vector3> initial_pos(*mesh);
@@ -2662,7 +2662,7 @@ void Mem3DG::Grad_Vol_dx(std::ofstream &Gradient_file, double P0, double V_bar, 
   return;
 }
 
-VertexData<Vector3> Mem3DG::Grad_Vol(std::ofstream &Gradient_file, double P0, double V_bar, bool Save) const
+VertexData<Vector3> MembraneSolver::Grad_Vol(std::ofstream &Gradient_file, double P0, double V_bar, bool Save) const
 {
   // I want to calculate the gradient of the volume
   VertexData<Vector3> initial_pos(*mesh);
@@ -2751,7 +2751,7 @@ VertexData<Vector3> Mem3DG::Grad_Vol(std::ofstream &Gradient_file, double P0, do
   return Finite_grad;
 }
 
-VertexData<Vector3> Mem3DG::Grad_Area(std::ofstream &Gradient_file, double A_bar, double KA, bool Save) const
+VertexData<Vector3> MembraneSolver::Grad_Area(std::ofstream &Gradient_file, double A_bar, double KA, bool Save) const
 {
   // I want to calculate the gradient of the volume
   VertexData<Vector3> initial_pos(*mesh);
@@ -2846,7 +2846,7 @@ VertexData<Vector3> Mem3DG::Grad_Area(std::ofstream &Gradient_file, double A_bar
   return Finite_grad;
 }
 
-VertexData<Vector3> Mem3DG::Grad_Bending(std::ofstream &Gradient_file, double H_bar, double KB, bool Save)
+VertexData<Vector3> MembraneSolver::Grad_Bending(std::ofstream &Gradient_file, double H_bar, double KB, bool Save)
 {
   // I want to calculate the gradient of the volume
   VertexData<Vector3> initial_pos(*mesh);
@@ -2929,7 +2929,7 @@ VertexData<Vector3> Mem3DG::Grad_Bending(std::ofstream &Gradient_file, double H_
   return Finite_grad;
 }
 
-void Mem3DG::Grad_Bending_2(std::ofstream &Gradient_file, double H_bar, double KB)
+void MembraneSolver::Grad_Bending_2(std::ofstream &Gradient_file, double H_bar, double KB)
 {
   // I want to calculate the gradient of the volume
   VertexData<Vector3> initial_pos(*mesh);
@@ -3004,7 +3004,7 @@ void Mem3DG::Grad_Bending_2(std::ofstream &Gradient_file, double H_bar, double K
   return;
 }
 
-void Mem3DG::Bending_test(std::ofstream &Analysis_file, double H0, double KB)
+void MembraneSolver::Bending_test(std::ofstream &Analysis_file, double H0, double KB)
 {
 
   // THe idea here would be to do the same as with the other function but store things
@@ -3089,7 +3089,7 @@ void Mem3DG::Bending_test(std::ofstream &Analysis_file, double H0, double KB)
   return;
 }
 
-double Mem3DG::integrate_finite(double h, double V_bar, double nu, double c0, double P0, double KA, double KB, double Kd, std::ofstream &Sim_data, double time, std::ofstream &Gradient_file_vol, std::ofstream &Gradient_file_area, std::ofstream &Gradient_file_bending, bool Save)
+double MembraneSolver::integrate_finite(double h, double V_bar, double nu, double c0, double P0, double KA, double KB, double Kd, std::ofstream &Sim_data, double time, std::ofstream &Gradient_file_vol, std::ofstream &Gradient_file_area, std::ofstream &Gradient_file_bending, bool Save)
 {
 
   // Vector<double> Total_force=buildFlowOperator(h,V_bar,nu,c0,P0,KA,KB,Kd);
@@ -3132,7 +3132,7 @@ double Mem3DG::integrate_finite(double h, double V_bar, double nu, double c0, do
   return backtrackstep;
 }
 
-void Mem3DG::Grad_Bead_dx(std::ofstream &Gradient_file, bool Save)
+void MembraneSolver::Grad_Bead_dx(std::ofstream &Gradient_file, bool Save)
 {
   // I want to calculate the gradient of the volume
   VertexData<Vector3> initial_pos(*mesh);
@@ -3198,7 +3198,7 @@ void Mem3DG::Grad_Bead_dx(std::ofstream &Gradient_file, bool Save)
   }
 }
 
-EdgeData<double> Mem3DG::Edge_sizing(VertexData<double> Vert_sizings)
+EdgeData<double> MembraneSolver::Edge_sizing(VertexData<double> Vert_sizings)
 {
 
   EdgeData<double> sizing(*mesh, 0.0);
@@ -3214,7 +3214,7 @@ EdgeData<double> Mem3DG::Edge_sizing(VertexData<double> Vert_sizings)
   return sizing;
 }
 
-void Mem3DG::Save_mesh(size_t current_t)
+void MembraneSolver::Save_mesh(size_t current_t)
 {
 
   // Build member variables: mesh, geometry
@@ -3275,13 +3275,13 @@ void Mem3DG::Save_mesh(size_t current_t)
   return;
 }
 
-int Mem3DG::remesh(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, RemeshOptions options)
+int MembraneSolver::remesh(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, RemeshOptions options)
 {
   geometrycentral::surface::MutationManager mm(mesh, geom);
   return this->remesh(mesh, geom, mm, options);
 }
 
-int Mem3DG::remesh(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm, RemeshOptions options)
+int MembraneSolver::remesh(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm, RemeshOptions options)
 {
   // std::cout << "Here\n";
   geom.requireFaceSizing();
@@ -3633,7 +3633,7 @@ std::vector<Edge> findBadEdges(ManifoldSurfaceMesh &mesh, VertexPositionGeometry
   return edges;
 }
 
-bool Mem3DG::splitWorstEdges(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm,
+bool MembraneSolver::splitWorstEdges(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm,
                              RemeshOptions options)
 {
   geom.requireVertexDualAreas();
@@ -3698,7 +3698,7 @@ bool Mem3DG::splitWorstEdges(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &
   return didSplit;
 }
 
-bool Mem3DG::improveFaces(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm, RemeshOptions options)
+bool MembraneSolver::improveFaces(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm, RemeshOptions options)
 {
   geom.requireVertexDualAreas();
   geom.requireVertexSizing();
@@ -3773,7 +3773,7 @@ bool Mem3DG::improveFaces(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geo
 /*
   This function is not actually working x.x the Energy criteria is coded but doesnt work :p
 */
-size_t Mem3DG::fixDelaunay(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm)
+size_t MembraneSolver::fixDelaunay(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm)
 {
   // Logic duplicated from surface/intrinsic_triangulation.cpp
 
@@ -4066,7 +4066,7 @@ size_t fixDelaunay(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, Muta
   return nFlips;
 }
 
-double Mem3DG::smoothByLaplacian(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm, double stepSize,
+double MembraneSolver::smoothByLaplacian(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm, double stepSize,
                                  RemeshBoundaryCondition2 bc)
 {
   VertexData<Vector3> vertexOffsets(mesh);
@@ -4129,7 +4129,7 @@ double Mem3DG::smoothByLaplacian(ManifoldSurfaceMesh &mesh, VertexPositionGeomet
   return totalMovement / mesh.nVertices();
 }
 
-double Mem3DG::smoothByCircumcenter(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm,
+double MembraneSolver::smoothByCircumcenter(ManifoldSurfaceMesh &mesh, VertexPositionGeometry &geom, MutationManager &mm,
                                     double stepSize, RemeshBoundaryCondition2 bc)
 {
   geom.requireFaceAreas();
@@ -4185,7 +4185,7 @@ double Mem3DG::smoothByCircumcenter(ManifoldSurfaceMesh &mesh, VertexPositionGeo
   return totalMovement / mesh.nVertices();
 }
 
-// ---- from Mem-3dg.cpp, around line 1050
+// ---- from MembraneSolver.cpp, around line 1050
   // for (size_t bi = 0; bi < Beads.size(); bi++)
   // {
   //   if (Beads[bi]->state == "manual")
@@ -4200,7 +4200,7 @@ double Mem3DG::smoothByCircumcenter(ManifoldSurfaceMesh &mesh, VertexPositionGeo
   //   }
   // }
 
-// ---- from Mem-3dg.cpp, around line 2198
+// ---- from MembraneSolver.cpp, around line 2198
       // I can do this i have grad and grad_theory so i can actually compare them
 
       // I want to know a little more abt this direction.

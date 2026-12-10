@@ -108,8 +108,8 @@ endif()
 set(SRCS 
   legacy/main.cpp
   src/Beads.cpp
-  src/Mem-3dg.cpp
-  src/Mem-3dg_implicit.cpp
+  src/MembraneSolver.cpp
+  src/MembraneSolver_implicit.cpp
   ../../utils/src/colormap.cpp
 )
 
@@ -121,7 +121,7 @@ set(SRCScluster
   src/RemeshMonitor.cpp
   src/ConvergenceMonitor.cpp
   src/Energy_Handler.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/Beads.cpp
   src/Interaction.cpp
   ../../utils/src/colormap.cpp
@@ -132,7 +132,7 @@ set(SRCScluster
 set(SRCSprocessing 
   src/Post_processing.cpp  
   src/Energy_Handler.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/Beads.cpp
   src/Interaction.cpp
   ../../utils/src/colormap.cpp
@@ -143,7 +143,7 @@ set(SRCSvisualize
   src/main_visualize.cpp  
   src/SimConfig.cpp
   src/Energy_Handler.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/Beads.cpp
   src/Interaction.cpp
   ../../utils/src/colormap.cpp
@@ -152,7 +152,7 @@ set(SRCSvisualize
 
 set(SRCSmainpreserv 
   legacy/main_preserving_mean_curv.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/Beads.cpp
   src/Interaction.cpp
   ../../utils/src/colormap.cpp
@@ -161,14 +161,14 @@ set(SRCSmainpreserv
 
 # set(SRCSclusterbeads 
 #  src/main_cluster_bead.cpp
-#  src/Mem-3dg.cpp
+#  src/MembraneSolver.cpp
 #  src/Beads.cpp
 #  ../../utils/src/colormap.cpp
 # )
 
 # set(SRCSclusterpulling 
 #   src/main_cluster_bead_pulling.cpp  
-#   src/Mem-3dg.cpp
+#   src/MembraneSolver.cpp
 #   src/Beads.cpp
 #   ../../utils/src/colormap.cpp
 # )
@@ -176,7 +176,7 @@ set(SRCSmainpreserv
 
 # set(SRCSclusterpulling2 
 #   src/main_pulling_two_beads.cpp  
-#   src/Mem-3dg.cpp
+#   src/MembraneSolver.cpp
 #   src/Beads.cpp
 #   ../../utils/src/colormap.cpp
 # )
@@ -186,7 +186,7 @@ set(SRCSmainpreserv
 set(SRCSprocessingtube 
   src/Processing_tube.cpp  
   src/Energy_Handler.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/Beads.cpp
   src/Interaction.cpp
   ../../utils/src/colormap.cpp
@@ -195,27 +195,27 @@ set(SRCSprocessingtube
 
 # set(SRCSclusterforcefield 
 #  src/main_force_field.cpp
-#  src/Mem-3dg.cpp
+#  src/MembraneSolver.cpp
 #  src/Beads.cpp
 #  ../../utils/src/colormap.cpp
 # )
 # set(WindowSRCS 
 #   src/Window.cpp
 
-#   src/Mem-3dg.cpp
+#   src/MembraneSolver.cpp
 #   ../../utils/src/colormap.cpp
 # )
 # set(TEST_Grad_SRCS 
 #   src/E_tests.cpp
 #   # src/mean-curvature-flow.cpp
-#   src/Mem-3dg.cpp
+#   src/MembraneSolver.cpp
 #   src/Beads.cpp
 #   ../../utils/src/colormap.cpp
 # )
 
 set(TEST_hessian_SRCS
   src/main_test_hess.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/Beads.cpp
   src/Energy_Handler.cpp
   src/Interaction.cpp
@@ -225,7 +225,7 @@ set(TEST_hessian_SRCS
 
 set(TEST_Grad_th_SRCS 
   legacy/E_test_2.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/Beads.cpp
   src/Interaction.cpp
   ../../utils/src/colormap.cpp
@@ -235,7 +235,7 @@ set(TEST_Grad_th_SRCS
 set(TEST_fan_SRCS 
   src/Test_fan_basic.cpp
   src/Energy_Handler.cpp
-  src/Mem-3dg.cpp
+  src/MembraneSolver.cpp
   src/Beads.cpp
   src/Interaction.cpp
   ../../utils/src/colormap.cpp
@@ -370,7 +370,7 @@ target_include_directories(main_visualize PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..
 target_link_libraries(main_visualize PUBLIC geometry-central polyscope nlohmann_json)
 
 
-# Uses the legacy Mem3DG API (see legacy/), disabled
+# Uses the legacy MembraneSolver API (see legacy/), disabled
 # add_executable(main_preserving_mean_curv "${SRCSmainpreserv}")
 # set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT main_preserving_mean_curv)
 # target_include_directories(main_preserving_mean_curv PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include/")
@@ -483,7 +483,7 @@ target_link_libraries(Processing_tube PUBLIC geometry-central polyscope)
 # target_link_libraries(Grad_tests geometry-central polyscope)
 
 
-# Uses the legacy Mem3DG API (see legacy/), disabled
+# Uses the legacy MembraneSolver API (see legacy/), disabled
 # add_executable(Grad_tests_th "${TEST_Grad_th_SRCS}")
 # set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT Grad_tests_th)
 # target_include_directories(Grad_tests_th PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include/")

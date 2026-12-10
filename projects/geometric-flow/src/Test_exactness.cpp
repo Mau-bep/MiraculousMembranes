@@ -68,7 +68,7 @@ namespace
     {
         Simulation sim;
         build_simulation(load_config(path), sim);
-        if (!sim.M3DG.boundary)
+        if (!sim.solver.boundary)
             sim.Sim_handler.Constraints.push_back("Volume_constraint");
         sim.Sim_handler.update_vertex_normals();
 

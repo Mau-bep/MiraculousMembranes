@@ -19,8 +19,8 @@ using namespace std;
 using namespace geometrycentral;
 using namespace geometrycentral::surface;
 
-// THings to note, i should make this structure in main and then give a pointer of it to Mem3DG
-// Because if i dont then it will be carried all the time by mem3dg and i dont think thats very smart.
+// THings to note, i should make this structure in main and then give a pointer of it to MembraneSolver
+// Because if i dont then it will be carried all the time by the solver and i dont think thats very smart.
 
 class MyHashForPairs
 {
@@ -3925,7 +3925,7 @@ SparseMatrix<double> E_Handler::Calculate_Hessian_E()
 
 SparseMatrix<double> E_Handler::Calculate_Hessian_E_Normal()
 {
-    // This hessian uses the vertex normals that have been previously calculated and stored in M3DG
+    // This hessian uses the vertex normals that have been previously calculated and stored in solver
     int N_verts = mesh->nVertices();
     // std::cout<<"The size of the beads is calculated\n";
     int N_beads = Beads.size();

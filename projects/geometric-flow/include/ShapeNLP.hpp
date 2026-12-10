@@ -7,7 +7,7 @@
 #include "coin-or/IpTNLP.hpp"
 #include "geometrycentral/surface/manifold_surface_mesh.h"
 #include "geometrycentral/surface/vertex_position_geometry.h"
-#include "Mem-3dg.h"
+#include "MembraneSolver.h"
 
 using namespace Ipopt;
 
@@ -20,11 +20,11 @@ public:
 
     geometrycentral::surface::ManifoldSurfaceMesh* mesh;
     geometrycentral::surface::VertexPositionGeometry* geometry;
-    Mem3DG* M3DG;
+    MembraneSolver* solver;
 
 
-    virtual void set_M3DG(Mem3DG* inputM3DG){
-        M3DG = inputM3DG;
+    virtual void set_solver(MembraneSolver* input_solver){
+        solver = input_solver;
       }
 
     /**@name Overloaded from TNLP */
